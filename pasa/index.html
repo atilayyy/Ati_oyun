@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Passaparola</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Nunito:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.seg button{font:inherit;font-weight:800;font-size:.9rem;padding:9px 14px;border:0;background:transparent;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--accent);color:var(--accentink)}
+.stage{position:relative;width:min(100%,440px);margin:0 auto;aspect-ratio:1}
+@supports not (aspect-ratio:1){.stage{height:min(92vw,440px)}}
+svg.wheel{position:absolute;inset:0;width:100%;height:100%}
+.lt circle{stroke:#0d1126;stroke-width:2.5}
+.lt text{font-family:var(--display);font-weight:800;font-size:17px;text-anchor:middle;dominant-baseline:central;fill:#fff;pointer-events:none}
+.lt.s0 circle{fill:#2f6fe0}.lt.s1 circle{fill:#2fa85a}.lt.s2 circle{fill:#d93a3a}.lt.s3 circle{fill:#e0a92a}.lt.s3 text{fill:#2a1d00}
+.lt.cur circle{stroke:#fff;stroke-width:4}
+.lt.cur{animation:bob 1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes bob{50%{transform:scale(1.14)}}
+.center{position:absolute;inset:17%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:4%;background:radial-gradient(circle at 50% 35%,#27306b,#151a3d);box-shadow:inset 0 0 0 3px #3a4592}
+.big{font-family:var(--display);font-weight:800;font-size:clamp(2.2rem,11vw,3.4rem);line-height:1}
+.rule{font-size:.78rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#ffd23f}
+.q{font-weight:700;font-size:clamp(.85rem,3.6vw,1rem);line-height:1.3}
+.tm{font-family:var(--display);font-weight:800;font-size:1.3rem;font-variant-numeric:tabular-nums}
+.tm.low{color:var(--bad)}
+.fb{font-weight:800;min-height:1.3em}
+.fb.ok{color:var(--good)}.fb.no{color:var(--bad)}.fb.pas{color:var(--accent)}
+.entry{display:flex;gap:8px;width:min(100%,440px);margin:12px auto 0}
+.entry input{flex:1;min-width:0;font:800 1.15rem var(--body);padding:12px;border-radius:12px;border:2px solid var(--edge);background:var(--table);color:var(--ink)}
+.entry input:focus{outline:none;border-color:var(--accent)}
+.pasb{background:#e0a92a;color:#2a1d00;border-color:#e0a92a}
+.tally{display:flex;gap:12px;justify-content:center;font-weight:800;margin-top:8px}
+.tally span{display:inline-flex;align-items:center;gap:5px}
+.tally i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.opps{display:flex;flex-direction:column;gap:6px}
+.op{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:8px 10px;border-radius:10px;background:var(--table)}
+.op .bar{grid-column:1/3;display:flex;gap:2px}
+.op .bar i{flex:1;height:7px;border-radius:2px}
+.c0{background:#2f6fe0}.c1{background:#2fa85a}.c2{background:#d93a3a}.c3{background:#e0a92a}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{padding:7px 6px;border-bottom:1px solid var(--edge);text-align:left;vertical-align:top}
+th{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+td.n,th.n{text-align:right}
+tr.win td{color:var(--accent);font-weight:800}
+.al{font-size:.9rem}
+.al .L{font-family:var(--display);font-weight:800;width:28px}
+.al .ans{font-weight:800}
+.al .mine{font-size:.82rem}
+.al .mine.ok{color:var(--good)}.al .mine.no{color:var(--bad);text-decoration:line-through}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a class="home" href="../">ATI <b>OYUN</b></a><h1>Passaparola</h1></div>
+  <main id="app"></main>
+</div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../assets/ek.js"></script>
+<script src="../assets/net.js"></script>
+<script src="sorular.js"></script>
+<script src="logic.js"></script>
+<script>
+const app = document.getElementById('app'), esc = Ati.esc, N = Pasa.LET.length;
+let V, C, built = '', tStart = 0, tEnd = 0, raf = 0, timeupFor = '', lastShown = '', sentFor = '';
+const nm = id => (V.players.find(p => p.id === id) || {}).name || '?';
+const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') };
+function wheel(res, cur) {
+  let s = '';
+  for (let i = 0; i < N; i++) {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / N, x = 200 + 178 * Math.cos(a), y = 200 + 178 * Math.sin(a);
+    s += `<g class="lt s${res[i]} ${i === cur ? 'cur' : ''}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="18"/><text x="${x.toFixed(1)}" y="${(y + 1).toFixed(1)}">${Pasa.LET[i]}</text></g>`;
+  }
+  return `<svg class="wheel" viewBox="0 0 400 400">${s}</svg>`;
+}
+const tally = res => `<div class="tally"><span><i class="c1"></i>${res.filter(x => x === 1).length} doğru</span><span><i class="c2"></i>${res.filter(x => x === 2).length} yanlış</span><span><i class="c3"></i>${res.filter(x => x === 3).length} pas</span></div>`;
+function tick() {
+  if (!V || V.phase !== 'play') { raf = 0; return }
+  const now = performance.now(), tm = document.getElementById('tm'), cd = document.getElementById('cd');
+  const left = Math.max(0, tEnd - Math.max(now, tStart));
+  if (tm) { tm.textContent = fmt(left); tm.classList.toggle('low', left < 20000) }
+  if (cd) { if (now < tStart) cd.textContent = Math.ceil((tStart - now) / 1000); else { cd.remove(); drawPlay() } }
+  if (now >= tEnd) { const inp = document.getElementById('ans'); if (inp && !inp.disabled) { inp.disabled = true; document.querySelectorAll('#go,#pas').forEach(b => b.disabled = true); const q = document.getElementById('qbox'); if (q) q.innerHTML = '<span class="big">⏰</span><span class="q">Süre doldu! Diğerleri bekleniyor...</span>' } }
+  raf = requestAnimationFrame(tick);
+}
+function drawPlay() {
+  const v = V, me = C.me, st = v.st[me];
+  const box = document.getElementById('qbox'), w = document.getElementById('wh');
+  if (!box || !st) return;
+  w.innerHTML = wheel(st.res, st.done ? -1 : st.cur);
+  document.getElementById('tl').innerHTML = tally(st.res);
+  const fb = document.getElementById('fb');
+  if (st.last) { const L = Pasa.LET[st.last.i]; fb.className = 'fb ' + (st.last.pas ? 'pas' : st.last.ok ? 'ok' : 'no'); fb.textContent = st.last.pas ? `${L}: pas` : st.last.ok ? `${L}: doğru!` : `${L}: yanlış` }
+  if (performance.now() < tStart) return;
+  if (st.done) { box.innerHTML = '<span class="big">🏁</span><span class="q">Bitirdin! Diğerleri bekleniyor...</span>'; document.getElementById('entry').style.display = 'none'; return }
+  const q = v.qs[st.cur], key = v.game + ':' + st.cur + ':' + (st.n || 0);
+  const onlyOne = st.res.filter(x => x === 0 || x === 3).length === 1;
+  if (key === lastShown) return; lastShown = key;
+  box.innerHTML = `<span class="big">${q.L}</span><span class="rule">${q.L} ile başlar</span><span class="q">${esc(q.q)}</span><span class="tm" id="tm"></span>`;
+  const inp = document.getElementById('ans'); inp.value = ''; inp.disabled = false; inp.focus({ preventScroll: true });
+  document.querySelectorAll('#go,#pas').forEach(b => b.disabled = false);
+  document.getElementById('pas').disabled = onlyOne;
+  sentFor = '';
+}
+function send(type) {
+  const st = V.st[C.me]; if (!st || st.done || performance.now() < tStart || performance.now() >= tEnd) return;
+  const k = V.game + ':' + st.cur + ':' + (st.n || 0); if (sentFor === k) return;
+  const text = document.getElementById('ans').value.trim();
+  if (type === 'answer' && !text) { if (document.getElementById('pas').disabled) return; return send('pas') }
+  if (type === 'pas' && document.getElementById('pas').disabled) return;
+  sentFor = k;
+  C.act({ type, i: st.cur, text, game: V.game, ms: Math.round(performance.now() - tStart) });
+}
+function render(v, ctx) {
+  V = v; C = ctx;
+  const me = ctx.me, P = v.players, isHost = ctx.isHost;
+  const opts = isHost ? `<div class="row"><span class="label">Süre</span><span class="seg">${Pasa.DURS.map(d => `<button data-dur="${d}" class="${v.dur === d ? 'on' : ''}">${d / 60000} dk</button>`).join('')}</span></div>` : '';
+  const wire = () => {
+    app.querySelectorAll('[data-dur]').forEach(b => b.onclick = () => ctx.act({ type: 'opts', dur: +b.dataset.dur }));
+    const s = app.querySelector('#start'); if (s) s.onclick = () => ctx.act({ type: 'start' });
+  };
+  if (v.phase === 'lobby') {
+    built = '';
+    app.innerHTML = `<section class="panel">${Ati.shareHtml(ctx)}<div><span class="label">Yarışmacılar (1-8 kişi)</span><div class="row" style="margin-top:6px">${Ati.playersHtml(v, ctx)}</div></div>
+      ${isHost ? `${opts}<button class="btn" id="start">Başlat</button>` : '<p class="muted">Ev sahibinin başlatması bekleniyor...</p>'}</section>
+      <section class="panel"><h2>Nasıl oynanır?</h2><p class="muted">Çemberdeki her harf için bir soru var, cevap o harfle başlıyor. Cevabını yaz ya da bilmiyorsan <b>Pas</b> de; paslanan harfler tur sonunda tekrar karşına gelir. Yanlış cevap geri alınmaz.</p>
+      <p class="muted">Herkese aynı sorular gelir, aynı anda başlarsınız. Süre bitince ya da herkes bitirince <b>en çok doğru yapan kazanır</b>; eşitlikte önce bitiren önde. Doğru cevaplar oyun sonunda açıklanır. Küçük yazım hataları kabul edilir.</p></section>`;
+    Ati.wireShare(app, ctx); wire(); return;
+  }
+  if (v.phase === 'over') {
+    built = '';
+    const res = id => v.st[id];
+    app.innerHTML = `<section class="panel"><span class="label">Yarışma bitti</span><h2>${v.winners.length && res(v.winners[0]).ok ? v.winners.map(nm).map(esc).join(' ve ') + ' kazandı!' : 'Kimse doğru yapamadı!'}</h2>
+      <table><thead><tr><th>#</th><th>Yarışmacı</th><th class="n">Doğru</th><th class="n">Yanlış</th><th class="n">Süre</th></tr></thead><tbody>
+      ${v.rank.map((id, i) => `<tr class="${v.winners.includes(id) ? 'win' : ''}"><td>${i + 1}</td><td>${esc(nm(id))}${id === me ? ' (sen)' : ''}</td><td class="n">${res(id).ok}</td><td class="n">${res(id).bad}</td><td class="n">${res(id).t != null ? fmt(res(id).t) : '—'}</td></tr>`).join('')}</tbody></table>
+      ${isHost ? `${opts}<button class="btn" id="start">Yeni sorular</button>` : '<p class="muted">Ev sahibi yeni yarışma başlatabilir.</p>'}</section>
+      <section class="panel"><span class="label">Cevaplar</span><table class="al"><tbody>${v.qs.map((q, i) => {
+        const my = res(me), r = my ? my.res[i] : 0;
+        return `<tr><td class="L">${q.L}</td><td>${esc(q.q)}<br><span class="ans">${esc(q.a[0])}</span> ${my && my.txt[i] ? `<span class="mine ${r === 1 ? 'ok' : 'no'}">· sen: ${esc(my.txt[i])}</span>` : ''}</td><td class="n">${P.map(p => { const x = v.st[p.id]; return x ? `<span class="c${x.res[i]}" style="display:inline-block;width:10px;height:10px;border-radius:50%" title="${esc(p.name)}"></span>` : '' }).join(' ')}</td></tr>`;
+      }).join('')}</tbody></table></section>`;
+    wire(); return;
+  }
+  const inGame = !!v.st[me];
+  if (built !== 'g' + v.game) {
+    built = 'g' + v.game; lastShown = '';
+    tStart = performance.now() + Math.max(0, v.wait); tEnd = performance.now() + v.left;
+    app.innerHTML = inGame ? `<div class="stage"><div id="wh"></div><div class="center" id="qbox"><span class="big" id="cd"></span><span class="q">Hazır ol!</span></div></div>
+        <div class="entry" id="entry"><input id="ans" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="30" placeholder="Cevabın..." enterkeyhint="send" disabled><button class="btn" id="go" disabled>Cevapla</button><button class="btn pasb" id="pas" disabled>Pas</button></div>
+        <p class="fb" id="fb" style="text-align:center;margin:8px 0 0"></p><div id="tl"></div>
+        <section class="panel" style="margin-top:12px"><span class="label">Rakipler</span><div class="opps" id="opps"></div></section>
+        ${isHost ? '<div style="margin-top:12px"><button class="btn ghost small" id="end">Yarışmayı bitir</button></div>' : ''}`
+      : '<section class="panel"><p class="muted">Yarışma sürüyor, izliyorsun.</p></section><section class="panel"><div class="opps" id="opps"></div></section>';
+    const inp = document.getElementById('ans');
+    if (inp) {
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); send('answer') } };
+      document.getElementById('go').onclick = () => send('answer');
+      document.getElementById('pas').onclick = () => send('pas');
+    }
+    const e = document.getElementById('end'); if (e) e.onclick = () => { e.textContent = 'Emin misin? Tekrar bas'; e.onclick = () => ctx.act({ type: 'end' }) };
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+  if (isHost && timeupFor !== 'g' + v.game) { timeupFor = 'g' + v.game; setTimeout(() => C.act({ type: 'timeup' }), Math.max(0, v.left) + 1800) }
+  drawPlay();
+  const op = document.getElementById('opps');
+  if (op) op.innerHTML = P.filter(p => p.id !== me && v.st[p.id]).map(p => { const r = v.st[p.id].res; return `<div class="op"><b>${esc(p.name)}</b><span>${r.filter(x => x === 1).length} doğru${v.st[p.id].done ? ' · bitti' : ''}</span><div class="bar">${r.map(x => `<i class="c${x}"></i>`).join('')}</div></div>` }).join('') || '<span class="muted">Tek başına oynuyorsun.</span>';
+}
+Ati.start({ game: 'pasa', el: app, logic: Pasa, render });
+</script>
+</body>
+</html>

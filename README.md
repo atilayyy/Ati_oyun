@@ -2,6 +2,7 @@
 
 Arkadaşlarla, herkesin kendi cihazından oynadığı küçük oyun platformu.
 
+- **Passaparola**: 1-8 kişi. 28 harflik çember, her harfe bir soru (143 soruluk bank), pas edilenler geri gelir; herkese aynı sorular aynı anda, cevaplar sonda açıklanır.
 - **Yılan**: 1 kişi. Nokia 5110 tarzı yılan: LCD ekran, tuş takımı, bonus böcekler, 9 hız, 4 labirent, cihazda saklanan rekorlar.
 - **İsim Şehir Hayvan**: 2-10 kişi. Harf çıkar, herkes aynı anda yazar, STOP ile 5 saniye kalır; itiraz oylaması, 20/10/5 puanlama, 12 kategoriden seçim.
 - **2048 Düellosu**: 1-8 kişi. Herkes aynı tohumla (aynı rastgele taş dizisi) aynı anda oynar, rakip tahtaları canlı görünür, süresiz ya da 2/3/5 dakika.
