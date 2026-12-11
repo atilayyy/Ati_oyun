@@ -509,6 +509,71 @@ const TEMALAR = {
       { t: 'combo', items: ['Pilot', 'Haritayı unutan pilot'], pts: -2, msg: 'İki pilot da yolu bilmiyor.' },
       { t: 'max', tag: 'garip', k: 2, pts: -3, msg: 'Görev ciddiyetini kaybetti.' }
     ]
+  },
+  nostalji: {
+    name: 'Eski Türk Dizileri', emoji: '📼', desc: 'Efsane dizilerin karakterlerinden 5 kişilik bir nostalji kadrosu kur.',
+    hints: ['Aynı diziden karakterler bir aradayken daha güçlü.', 'Bazı ikililer efsane, bazıları düşman.', 'Farklı dizilerden karakterler de buluşabilir.'],
+    tags: { avrupa: 'Avrupa Yakası', kurtlar: 'Kurtlar Vadisi', ezel: 'Ezel', ask: 'Aşk-ı Memnu', behzat: 'Behzat Ç.', leyla: 'Leyla ile Mecnun', cocuk: 'Çocuklar Duymasın', yaprak: 'Yaprak Dökümü', yabanci: 'Yabancı Damat', arka: 'Arka Sokaklar' },
+    items: [
+      ['Burhan', '👨', 11, 'avrupa'], ['Volkan', '🎤', 10, 'avrupa'], ['Şahika', '💅', 10, 'avrupa'], ['Aslı', '👩', 9, 'avrupa'],
+      ['Polat Alemdar', '🕶️', 13, 'kurtlar'], ['Memati', '😤', 12, 'kurtlar'], ['Abdülhey', '🙂', 9, 'kurtlar'], ['Süleyman Çakır', '🔫', 11, 'kurtlar'],
+      ['Ezel', '🎭', 13, 'ezel'], ['Ramiz Dayı', '🃏', 12, 'ezel'], ['Cengiz', '🎩', 10, 'ezel'], ['Eyşan', '💃', 9, 'ezel'],
+      ['Bihter', '👗', 12, 'ask'], ['Behlül', '😏', 10, 'ask'], ['Adnan Bey', '🧔', 9, 'ask'], ['Firdevs Hanım', '👒', 10, 'ask'],
+      ['Behzat Ç.', '🚬', 13, 'behzat'], ['Hayalet', '👻', 10, 'behzat'], ['Akbaba', '🦅', 9, 'behzat'], ['Harun', '🚓', 9, 'behzat'],
+      ['Mecnun', '🌀', 12, 'leyla'], ['İsmail Abi', '🍽️', 12, 'leyla'], ['Erdal Bakkal', '🏪', 11, 'leyla'],
+      ['Haluk', '👨‍👩‍👦', 10, 'cocuk'], ['Meltem', '👩‍👦', 10, 'cocuk'],
+      ['Ali Rıza Bey', '👴', 11, 'yaprak'], ['Necla', '🍂', 8, 'yaprak'], ['Ferhunde Hanım', '👵', 8, 'yaprak'],
+      ['Nazlı', '🇹🇷', 10, 'yabanci'], ['Niko', '🇬🇷', 10, 'yabanci'],
+      ['Rıza Baba', '👮', 12, 'arka']
+    ],
+    rules: [
+      { t: 'many', tag: 'avrupa', k: 2, pts: 4, msg: 'Avrupa Yakası ekibi bir arada, kahkaha garanti.' },
+      { t: 'many', tag: 'kurtlar', k: 2, pts: 4, msg: 'Kurtlar Vadisi ekibi toplandı.' },
+      { t: 'many', tag: 'ezel', k: 2, pts: 4, msg: 'Ezel kadrosu, entrika tavan.' },
+      { t: 'many', tag: 'ask', k: 2, pts: 4, msg: 'Ziyagil konağı yeniden açıldı.' },
+      { t: 'many', tag: 'behzat', k: 2, pts: 4, msg: 'Ankara emniyeti iş başında.' },
+      { t: 'many', tag: 'leyla', k: 2, pts: 4, msg: 'Leyla ile Mecnun ekibi, absürt komedi şov.' },
+      { t: 'combo', items: ['Polat Alemdar', 'Memati', 'Abdülhey'], pts: 5, msg: 'Polat, Memati ve Abdülhey: efsane üçlü.' },
+      { t: 'combo', items: ['Mecnun', 'İsmail Abi', 'Erdal Bakkal'], pts: 6, msg: 'Mecnun, İsmail Abi ve Erdal Bakkal bir arada: Sinek Sekiz tekrar açıldı!' },
+      { t: 'combo', items: ['Behzat Ç.', 'Hayalet', 'Akbaba'], pts: 5, msg: 'Behzat\'ın ekibi tam kadro.' },
+      { t: 'combo', items: ['Bihter', 'Behlül'], pts: 4, msg: 'Yasak aşk, Türkiye ekran başına kilitlendi.' },
+      { t: 'combo', items: ['Bihter', 'Firdevs Hanım'], pts: -2, msg: 'Anne kız yine kavgalı.' },
+      { t: 'combo', items: ['Nazlı', 'Niko'], pts: 5, msg: 'Nazlı ile Niko, iki komşu ülkenin aşkı.' },
+      { t: 'combo', items: ['Haluk', 'Meltem'], pts: 4, msg: 'Haluk ile Meltem tartışıyor, çocuklar duymasın!' },
+      { t: 'combo', items: ['Ezel', 'Ramiz Dayı'], pts: 4, msg: 'Ezel ve Ramiz Dayı, intikam planı hazır.' },
+      { t: 'combo', items: ['Ezel', 'Cengiz'], pts: -3, msg: 'Ezel ile Cengiz aynı kadroda, iş karıştı.' },
+      { t: 'combo', items: ['Polat Alemdar', 'Behzat Ç.'], pts: 2, msg: 'Polat ile Behzat aynı sahnede: kim kimi tutuklayacak?' },
+      { t: 'combo', items: ['Burhan', 'Volkan'], pts: 3, msg: 'Burhan ile Volkan, her sahne olay.' }
+    ]
+  },
+  cizgi: {
+    name: 'Çizgi Film Kahramanları', emoji: '🧸', desc: 'Çocukluğumuzun çizgi filmlerinden 5 kişilik en güçlü kadroyu kur.',
+    hints: ['İkili çizgi film kahramanları birlikte daha güçlü.', 'Kötü karakterleri kadroya almak riskli.', 'Yerli çizgi filmler de unutulmasın.'],
+    tags: { abd: 'Amerikan', japon: 'Japon', avrupa: 'Avrupa', yerli: 'Yerli' },
+    items: [
+      ['Tom', '🐱', 9, 'abd'], ['Jerry', '🐭', 10, 'abd'], ['Temel Reis', '💪', 12, 'abd'], ['Safinaz', '👩', 6, 'abd'], ['Kabasakal', '🧔', 7, 'abd'],
+      ['Scooby-Doo', '🐶', 10, 'abd'], ['Shaggy', '🥪', 8, 'abd'], ['Pembe Panter', '🐆', 10, 'abd'], ['Leonardo', '🐢', 10, 'abd'], ['Raphael', '🐢', 9, 'abd'], ['Usta Splinter', '🐀', 9, 'abd'],
+      ['Pikachu', '⚡', 13, 'japon'], ['Ash', '🧢', 9, 'japon'], ['Kaptan Tsubasa', '⚽', 12, 'japon'], ['Misaki', '⚽', 9, 'japon'], ['Şeker Kız Candy', '🎀', 9, 'japon'], ['Heidi', '🏔️', 9, 'japon'],
+      ['Şirin Baba', '🧙', 10, 'avrupa'], ['Şirine', '👱‍♀️', 9, 'avrupa'], ['Gözlüklü Şirin', '🤓', 7, 'avrupa'], ['Gargamel', '🧌', 6, 'avrupa'], ['Red Kit', '🤠', 11, 'avrupa'], ['Dalton Kardeşler', '🦹', 6, 'avrupa'],
+      ['Keloğlan', '👦', 11, 'yerli'], ['Pepee', '🧒', 9, 'yerli'], ['Kral Şakir', '🦁', 10, 'yerli'], ['Rafadan Tayfa', '🧑‍🤝‍🧑', 10, 'yerli'], ['Nasreddin Hoca', '🫏', 11, 'yerli'], ['Kukuli', '🐒', 8, 'yerli'], ['Niloya', '👧', 8, 'yerli']
+    ],
+    rules: [
+      { t: 'many', tag: 'yerli', k: 2, pts: 4, msg: 'Yerli çizgi filmler güç birliği yaptı.' },
+      { t: 'many', tag: 'japon', k: 3, pts: 3, msg: 'Anime takımı toplandı.' },
+      { t: 'combo', items: ['Tom', 'Jerry'], pts: 5, msg: 'Tom ve Jerry, bitmeyen kovalamaca.' },
+      { t: 'combo', items: ['Temel Reis', 'Safinaz'], pts: 3, msg: 'Temel Reis Safinaz\'ı kurtarmaya hazır.' },
+      { t: 'combo', items: ['Temel Reis', 'Kabasakal'], pts: -2, msg: 'Kabasakal yine kavga çıkardı, ıspanak lazım.' },
+      { t: 'combo', items: ['Scooby-Doo', 'Shaggy'], pts: 4, msg: 'Scooby ve Shaggy, korkak ama sevimli ikili.' },
+      { t: 'combo', items: ['Ash', 'Pikachu'], pts: 5, msg: 'Ash ve Pikachu, ayrılmaz dostlar.' },
+      { t: 'combo', items: ['Kaptan Tsubasa', 'Misaki'], pts: 4, msg: 'Altın ikili sahada!' },
+      { t: 'combo', items: ['Leonardo', 'Raphael'], pts: 3, msg: 'Ninja kaplumbağalar iş başında.' },
+      { t: 'combo', items: ['Leonardo', 'Usta Splinter'], pts: 2, msg: 'Usta Splinter öğrencisine yol gösteriyor.' },
+      { t: 'combo', items: ['Şirin Baba', 'Şirine'], pts: 3, msg: 'Şirinler köyü huzurlu.' },
+      { t: 'with', item: 'Gargamel', tag: 'avrupa', pts: -4, msg: 'Gargamel kadroda, Şirinler kaçıyor.' },
+      { t: 'combo', items: ['Red Kit', 'Dalton Kardeşler'], pts: 2, msg: 'Red Kit yine Daltonların peşinde.' },
+      { t: 'combo', items: ['Keloğlan', 'Nasreddin Hoca'], pts: 3, msg: 'Masal ve fıkra kahramanları buluştu.' },
+      { t: 'combo', items: ['Pepee', 'Niloya'], pts: 2, msg: 'Minikler kadrosu çok tatlı.' }
+    ]
   }
 };
 if (typeof module !== 'undefined') module.exports = TEMALAR;
