@@ -349,6 +349,166 @@ const TEMALAR = {
       { t: 'combo', items: ['Klarnetçi', 'Darbuka ustası'], pts: 3, msg: 'Roman havası, herkes kalktı oynadı.' },
       { t: 'combo', items: ['Ses mühendisi', 'Işık ustası'], pts: 3, msg: 'Profesyonel prodüksiyon.' }
     ]
+  },
+  kamp: {
+    name: 'Kamp Çantası', emoji: '🏕️', desc: 'Hafta sonu doğada kamp! Çantana 5 şey sığıyor.',
+    hints: ['Çadırsız ve uyku tulumsuz gece zor geçer.', 'Ateş yakmadan mangal olmaz.', 'Doğaya gidip ofiste gibi davranma.'],
+    tags: { barinak: 'Barınak', ates: 'Ateş & yemek', alet: 'Alet', keyif: 'Keyif', gereksiz: 'Gereksiz' },
+    items: [
+      ['Çadır', '⛺', 13, 'barinak'], ['Uyku tulumu', '🛌', 12, 'barinak'], ['Kamp matı', '🟩', 7, 'barinak'], ['Hamak', '🏝️', 6, 'barinak'], ['Branda', '🟫', 5, 'barinak'],
+      ['Kibrit', '🔥', 9, 'ates'], ['Çakmak', '🔥', 8, 'ates'], ['Mangal', '🍖', 8, 'ates'], ['Sucuk', '🌭', 7, 'ates'], ['Köfte', '🥩', 7, 'ates'], ['Konserve', '🥫', 6, 'ates'],
+      ['Kamp ocağı', '🍳', 8, 'ates'], ['Termos çay', '🫖', 8, 'ates'], ['Marshmallow', '🍡', 5, 'ates'], ['5 litre su', '💧', 11, 'ates'],
+      ['Kafa feneri', '🔦', 9, 'alet'], ['Çakı', '🔪', 9, 'alet'], ['Powerbank', '🔋', 6, 'alet'], ['Sinek kovucu', '🦟', 8, 'alet'], ['İlk yardım çantası', '🩹', 9, 'alet'], ['Pusula', '🧭', 5, 'alet'],
+      ['Gitar', '🎸', 6, 'keyif'], ['Okey takımı', '🀄', 6, 'keyif'], ['Olta', '🎣', 6, 'keyif'], ['Kamp sandalyesi', '🪑', 7, 'keyif'], ['Bluetooth hoparlör', '🔊', 4, 'keyif'],
+      ['Takım elbise', '🤵', -3, 'gereksiz'], ['Saç kurutma makinesi', '💇', -4, 'gereksiz'], ['Dizüstü bilgisayar', '💻', -2, 'gereksiz'], ['Topuklu ayakkabı', '👠', -5, 'gereksiz'], ['Avize', '💡', -6, 'gereksiz']
+    ],
+    rules: [
+      { t: 'need', tag: 'barinak', pts: -10, msg: 'Çadır yok, tulum yok; geceyi çimenlerde titreyerek geçirdin.' },
+      { t: 'combo', items: ['Mangal', 'Köfte'], pts: 4, msg: 'Mangalda köfte, kampın kralı.' },
+      { t: 'combo', items: ['Mangal', 'Sucuk'], pts: 4, msg: 'Közde sucuk kokusu bütün kampa yayıldı.' },
+      { t: 'combo', items: ['Mangal', 'Kibrit'], pts: 3, msg: 'Ateş yandı, mangal hazır.' },
+      { t: 'combo', items: ['Mangal', 'Çakmak'], pts: 3, msg: 'Ateş yandı, mangal hazır.' },
+      { t: 'combo', items: ['Marshmallow', 'Kibrit'], pts: 3, msg: 'Ateşte marshmallow, film sahnesi gibi.' },
+      { t: 'combo', items: ['Çadır', 'Uyku tulumu'], pts: 4, msg: 'Sıcacık bir gece uykusu.' },
+      { t: 'combo', items: ['Gitar', 'Termos çay'], pts: 3, msg: 'Ateş başında çay ve şarkılar.' },
+      { t: 'combo', items: ['Olta', 'Kamp ocağı'], pts: 3, msg: 'Tuttuğun balığı pişirdin.' },
+      { t: 'combo', items: ['Saç kurutma makinesi', 'Powerbank'], pts: -3, msg: 'Fön makinesi powerbank\'i 10 saniyede bitirdi.' },
+      { t: 'many', tag: 'gereksiz', k: 2, pts: -4, msg: 'Kampa değil, AVM\'ye gidiyorsun sanki.' },
+      { t: 'max', tag: 'ates', k: 3, pts: -2, msg: 'Yemek getirdin ama yatacak yer yok.' }
+    ]
+  },
+  dugun: {
+    name: 'Düğün', emoji: '💍', desc: 'Unutulmaz bir düğün organize et: 5 şeyle en güzel düğünü kim yapacak?',
+    hints: ['Mekânsız ve müziksiz düğün olmaz.', 'Bazı ikililer düğünü efsaneye çevirir.', 'Bazı misafirler olay çıkarır.'],
+    tags: { mekan: 'Mekân', muzik: 'Müzik', yemek: 'Yemek', ekstra: 'Ekstra', olay: 'Olay' },
+    items: [
+      ['Boğaz\'da kır bahçesi', '🌊', 13, 'mekan'], ['Tarihi köşk', '🏛️', 12, 'mekan'], ['Köy meydanı', '🌳', 8, 'mekan'], ['Otel balo salonu', '🏨', 10, 'mekan'], ['Sahil kenarı', '🏖️', 11, 'mekan'], ['Belediye nikâh salonu', '🏢', 5, 'mekan'],
+      ['Canlı orkestra', '🎻', 12, 'muzik'], ['DJ', '🎧', 10, 'muzik'], ['Davul zurna', '🥁', 10, 'muzik'], ['Roman havası grubu', '🎶', 9, 'muzik'], ['Halay ekibi', '💃', 8, 'muzik'],
+      ['Düğün pilavı', '🍚', 9, 'yemek'], ['Kuzu tandır', '🍖', 11, 'yemek'], ['5 katlı pasta', '🎂', 10, 'yemek'], ['Kokteyl büfesi', '🍢', 8, 'yemek'], ['Baklava', '🍯', 8, 'yemek'], ['Tavuk sote', '🍗', 5, 'yemek'],
+      ['Havai fişek', '🎆', 9, 'ekstra'], ['Fotoğrafçı', '📸', 9, 'ekstra'], ['Drone çekimi', '🚁', 7, 'ekstra'], ['Gelin arabası', '🚗', 7, 'ekstra'], ['Kına gecesi', '🔴', 8, 'ekstra'], ['Takı töreni', '💰', 8, 'ekstra'], ['Çiçek süslemesi', '💐', 7, 'ekstra'],
+      ['Yağmur', '🌧️', -6, 'olay'], ['Eski sevgili', '💔', -8, 'olay'], ['Elektrik kesintisi', '🔌', -7, 'olay'], ['Kavgacı kuzen', '🥊', -6, 'olay'], ['Mikrofonu bırakmayan dayı', '🎤', -4, 'olay'], ['Yemeği beğenmeyen hala', '😤', -3, 'olay']
+    ],
+    rules: [
+      { t: 'need', tag: 'mekan', pts: -10, msg: 'Mekân yok, düğün sokakta yapıldı.' },
+      { t: 'need', tag: 'muzik', pts: -7, msg: 'Müzik yok, kimse oynamadı.' },
+      { t: 'max', tag: 'mekan', k: 1, pts: -5, msg: 'Misafirler iki mekân arasında kayboldu.' },
+      { t: 'combo', items: ['Köy meydanı', 'Davul zurna'], pts: 6, msg: 'Davul zurnayla köy düğünü, herkes halaya kalktı.' },
+      { t: 'combo', items: ['Davul zurna', 'Halay ekibi'], pts: 4, msg: 'Halay bitmek bilmedi.' },
+      { t: 'combo', items: ['Köy meydanı', 'Düğün pilavı'], pts: 4, msg: 'Kazanlarda düğün pilavı, tam gelenek.' },
+      { t: 'combo', items: ['Boğaz\'da kır bahçesi', 'Canlı orkestra'], pts: 5, msg: 'Boğaz manzarasında orkestra, masal gibi.' },
+      { t: 'combo', items: ['Sahil kenarı', 'Havai fişek'], pts: 5, msg: 'Denizin üstünde havai fişekler.' },
+      { t: 'combo', items: ['Fotoğrafçı', 'Drone çekimi'], pts: 3, msg: 'Düğün videosu film gibi oldu.' },
+      { t: 'combo', items: ['Sahil kenarı', 'Yağmur'], pts: -5, msg: 'Açık havada sağanak, herkes sırılsıklam.' },
+      { t: 'combo', items: ['Boğaz\'da kır bahçesi', 'Yağmur'], pts: -5, msg: 'Açık havada sağanak, herkes sırılsıklam.' },
+      { t: 'combo', items: ['DJ', 'Elektrik kesintisi'], pts: -5, msg: 'Elektrik gitti, DJ sustu.' },
+      { t: 'combo', items: ['Eski sevgili', 'Kavgacı kuzen'], pts: -5, msg: 'Kuzen eski sevgiliyi gördü, ortalık karıştı.' }
+    ]
+  },
+  parti: {
+    name: 'Doğum Günü Partisi', emoji: '🎉', desc: 'Arkadaşın için sürpriz doğum günü partisi hazırla!',
+    hints: ['Pastasız doğum günü olmaz.', 'Sürpriz parti sürpriz kalmalı.', 'Bazı şeyler birlikte daha eğlenceli.'],
+    tags: { pasta: 'Pasta & tatlı', eglence: 'Eğlence', yemek: 'Yemek', susleme: 'Süsleme', dert: 'Felaket' },
+    items: [
+      ['Çikolatalı pasta', '🎂', 12, 'pasta'], ['Meyveli pasta', '🍰', 10, 'pasta'], ['Cupcake', '🧁', 7, 'pasta'], ['Dondurma', '🍦', 7, 'pasta'], ['Mumlar', '🕯️', 8, 'pasta'],
+      ['Karaoke makinesi', '🎤', 9, 'eglence'], ['Masa oyunları', '🎲', 8, 'eglence'], ['DJ seti', '🎧', 9, 'eglence'], ['Sihirbaz', '🎩', 7, 'eglence'], ['Fotoğraf köşesi', '📸', 7, 'eglence'], ['Konfeti topu', '🎊', 7, 'eglence'], ['Dans pisti', '🪩', 8, 'eglence'],
+      ['Pizza', '🍕', 10, 'yemek'], ['Hamburger', '🍔', 9, 'yemek'], ['Cips ve çerez', '🥨', 6, 'yemek'], ['Mantı', '🥟', 7, 'yemek'], ['Meyve tabağı', '🍇', 5, 'yemek'], ['Limonata', '🍋', 6, 'yemek'], ['Mısır patlağı', '🍿', 5, 'yemek'],
+      ['Balonlar', '🎈', 8, 'susleme'], ['"İyi ki doğdun" pankartı', '🎀', 7, 'susleme'], ['Işık zinciri', '✨', 7, 'susleme'], ['Parti şapkaları', '🥳', 6, 'susleme'], ['Kostüm teması', '🦸', 7, 'eglence'], ['Hediye', '🎁', 10, 'susleme'],
+      ['Sürprizi kaçıran arkadaş', '🙊', -6, 'dert'], ['Şikâyet eden komşu', '🚪', -5, 'dert'], ['Unutulan çakmak', '🚫', -4, 'dert'], ['Yanlış isim yazılı pasta', '😬', -5, 'dert'], ['Geç kalan pasta', '⏰', -4, 'dert']
+    ],
+    rules: [
+      { t: 'need', tag: 'pasta', pts: -10, msg: 'Pasta yok! Mumu nereye dikeceğiz?' },
+      { t: 'combo', items: ['Çikolatalı pasta', 'Mumlar'], pts: 4, msg: 'Mumlar üflendi, dilek tutuldu.' },
+      { t: 'combo', items: ['Meyveli pasta', 'Mumlar'], pts: 4, msg: 'Mumlar üflendi, dilek tutuldu.' },
+      { t: 'combo', items: ['Mumlar', 'Unutulan çakmak'], pts: -4, msg: 'Mumlar var ama yakacak bir şey yok.' },
+      { t: 'combo', items: ['Karaoke makinesi', 'Şikâyet eden komşu'], pts: -4, msg: 'Komşu kapıya dayandı, karaoke bitti.' },
+      { t: 'combo', items: ['DJ seti', 'Dans pisti'], pts: 5, msg: 'Pist hiç boş kalmadı.' },
+      { t: 'combo', items: ['Pizza', 'Masa oyunları'], pts: 3, msg: 'Pizza ve oyun gecesi.' },
+      { t: 'combo', items: ['Balonlar', 'Konfeti topu'], pts: 3, msg: 'Kapı açılınca balonlar ve konfeti: SÜRPRİZ!' },
+      { t: 'combo', items: ['Fotoğraf köşesi', 'Parti şapkaları'], pts: 3, msg: 'Herkes şapkalı pozlar verdi.' },
+      { t: 'combo', items: ['Hediye', 'Sürprizi kaçıran arkadaş'], pts: -3, msg: 'Hediyenin ne olduğu da söylendi, tadı kaçtı.' },
+      { t: 'many', tag: 'susleme', k: 2, pts: 3, msg: 'Ev parti gibi parladı.' }
+    ]
+  },
+  dizi: {
+    name: 'Türk Dizisi Kadrosu', emoji: '📺', desc: 'Reyting rekorları kıracak bir Türk dizisi kur: karakterler ve sahneler senden.',
+    hints: ['Aşk olmadan Türk dizisi olmaz.', 'Kötü karakter de lazım.', 'Klişeler bazen tutar bazen batar.'],
+    tags: { ask: 'Aşk', kotu: 'Kötü karakter', aile: 'Aile', sahne: 'Sahne', klise: 'Klişe' },
+    items: [
+      ['Zengin yakışıklı', '🤵', 12, 'ask'], ['Fakir ama gururlu kız', '👩', 12, 'ask'], ['Çocukluk aşkı', '💞', 10, 'ask'], ['Yasak aşk', '💔', 9, 'ask'], ['Gizemli yabancı', '🕶️', 9, 'ask'],
+      ['Entrikacı kayınvalide', '👵', 11, 'kotu'], ['Kıskanç eski sevgili', '😠', 10, 'kotu'], ['Mafya babası', '🕴️', 11, 'kotu'], ['Mirasa göz diken kuzen', '💸', 8, 'kotu'],
+      ['Bilge dede', '👴', 8, 'aile'], ['Komik hizmetçi', '🧹', 8, 'aile'], ['Haylaz küçük kardeş', '👦', 6, 'aile'], ['Otoriter baba', '👨', 7, 'aile'], ['Fedakâr anne', '👩‍🍳', 8, 'aile'],
+      ['Yalı', '🏡', 10, 'sahne'], ['Kapadokya sahnesi', '🎈', 7, 'sahne'], ['Hastane koridoru', '🏥', 6, 'sahne'], ['Yağmurda koşu', '🌧️', 8, 'sahne'], ['Düğün sahnesi', '💒', 8, 'sahne'], ['Mahalle kahvesi', '☕', 6, 'sahne'],
+      ['Hafıza kaybı', '🤕', 5, 'klise'], ['Kayıp ikiz', '👯', 6, 'klise'], ['Yanlışlıkla duyulan konuşma', '👂', 7, 'klise'], ['Ağır çekim bakışma', '👀', 6, 'klise'], ['Final öncesi kaza', '🚑', 5, 'klise'],
+      ['Mantıksız senaryo', '🤷', -5, 'klise'], ['3 saatlik bölüm', '⏳', -4, 'klise'], ['Sezon ortası final', '❌', -6, 'klise'], ['Kötü kurgu', '✂️', -4, 'klise'], ['Ürün yerleştirme', '🧃', -2, 'klise']
+    ],
+    rules: [
+      { t: 'need', tag: 'ask', pts: -10, msg: 'Aşk yok, izleyici kanal değiştirdi.' },
+      { t: 'need', tag: 'kotu', pts: -5, msg: 'Kötü karakter yok, gerilim sıfır.' },
+      { t: 'max', tag: 'klise', k: 2, pts: -3, msg: 'Fazla klişe, sosyal medya dalga geçti.' },
+      { t: 'combo', items: ['Zengin yakışıklı', 'Fakir ama gururlu kız'], pts: 6, msg: 'Klasik reyting formülü tuttu!' },
+      { t: 'combo', items: ['Zengin yakışıklı', 'Entrikacı kayınvalide'], pts: 4, msg: 'Kayınvalide gelini istemiyor, ekran başında herkes sinirli.' },
+      { t: 'combo', items: ['Yalı', 'Zengin yakışıklı'], pts: 3, msg: 'Boğaz\'da yalı sahneleri, tam dizi havası.' },
+      { t: 'combo', items: ['Kayıp ikiz', 'Hafıza kaybı'], pts: 3, msg: 'Kim kimdir, kimse bilmiyor ama herkes izliyor.' },
+      { t: 'combo', items: ['Yağmurda koşu', 'Ağır çekim bakışma'], pts: 4, msg: 'Yağmurda ağır çekim, sosyal medyada en çok paylaşılan sahne.' },
+      { t: 'combo', items: ['Mafya babası', 'Gizemli yabancı'], pts: 3, msg: 'Aksiyonlu sezon finali.' },
+      { t: 'combo', items: ['Komik hizmetçi', 'Haylaz küçük kardeş'], pts: 3, msg: 'Dizinin komedi ikilisi.' },
+      { t: 'combo', items: ['Mahalle kahvesi', 'Bilge dede'], pts: 3, msg: 'Kahvede dede öğütleri.' }
+    ]
+  },
+  araba: {
+    name: 'Rüya Araba', emoji: '🏎️', desc: 'Parçaları topla, rüya arabanı yap. En iyi arabayı jüri seçecek.',
+    hints: ['Motorsuz ve tekerleksiz araba gitmez.', 'Bazı parçalar birbirine uygun.', 'Abartı tuning jüriyi korkutabilir.'],
+    tags: { motor: 'Motor', teker: 'Tekerlek', kasa: 'Kasa', ic: 'İç donanım', tuning: 'Tuning' },
+    items: [
+      ['V8 motor', '🔥', 14, 'motor'], ['Elektrik motoru', '⚡', 13, 'motor'], ['Turbo dizel', '🛢️', 10, 'motor'], ['Hibrit motor', '🔋', 11, 'motor'], ['Murat 131 motoru', '🔧', 4, 'motor'],
+      ['Yarış lastikleri', '🛞', 10, 'teker'], ['Arazi lastikleri', '🛞', 8, 'teker'], ['Krom jantlar', '💿', 7, 'teker'], ['Kış lastikleri', '❄️', 7, 'teker'], ['Stepne', '⭕', 3, 'teker'],
+      ['Spor coupe kasa', '🏎️', 12, 'kasa'], ['Cabrio kasa', '🌞', 11, 'kasa'], ['SUV kasa', '🚙', 10, 'kasa'], ['Klasik 70\'ler kasa', '🚗', 9, 'kasa'], ['Minibüs kasa', '🚐', 5, 'kasa'],
+      ['Deri koltuklar', '💺', 8, 'ic'], ['Panoramik cam tavan', '🪟', 8, 'ic'], ['Premium ses sistemi', '🔊', 8, 'ic'], ['Masajlı koltuk', '💆', 7, 'ic'], ['Otopilot', '🤖', 9, 'ic'], ['Buzdolabı', '🧊', 5, 'ic'],
+      ['Spoiler', '✈️', 6, 'tuning'], ['Neon alt ışık', '💜', 4, 'tuning'], ['Nazar boncuğu', '🧿', 3, 'tuning'], ['Egzoz patlatma', '💥', 2, 'tuning'], ['Arkada sallanan köpek', '🐶', 2, 'tuning'],
+      ['Kornası bozuk', '📯', -4, 'tuning'], ['Kapı kolu kırık', '🚪', -5, 'kasa'], ['Klima çalışmıyor', '🥵', -5, 'ic'], ['Sürekli yanan motor ışığı', '⚠️', -6, 'motor']
+    ],
+    rules: [
+      { t: 'need', tag: 'motor', pts: -12, msg: 'Motor yok, araba itilerek gidiyor.' },
+      { t: 'need', tag: 'teker', pts: -8, msg: 'Tekerlek yok, araba tuğlaların üstünde.' },
+      { t: 'max', tag: 'motor', k: 1, pts: -4, msg: 'İki motor? Mühendisler şaşkın.' },
+      { t: 'max', tag: 'kasa', k: 1, pts: -4, msg: 'İki kasa birbirine kaynatılmış, garip oldu.' },
+      { t: 'combo', items: ['V8 motor', 'Spor coupe kasa'], pts: 6, msg: 'Kükreyen V8 ve coupe, gerçek bir canavar.' },
+      { t: 'combo', items: ['V8 motor', 'Yarış lastikleri'], pts: 4, msg: 'Pistte rakipsiz.' },
+      { t: 'combo', items: ['Elektrik motoru', 'Otopilot'], pts: 5, msg: 'Kendi kendine giden sessiz gelecek arabası.' },
+      { t: 'combo', items: ['SUV kasa', 'Arazi lastikleri'], pts: 4, msg: 'Dağ bayır demeden gider.' },
+      { t: 'combo', items: ['Cabrio kasa', 'Premium ses sistemi'], pts: 3, msg: 'Üstü açık, müzik sonuna kadar.' },
+      { t: 'combo', items: ['Klasik 70\'ler kasa', 'Krom jantlar'], pts: 4, msg: 'Klasik araba, parlayan jantlar.' },
+      { t: 'combo', items: ['Murat 131 motoru', 'Spoiler'], pts: -3, msg: 'Spoiler takıldı ama araba 60\'ı geçmiyor.' },
+      { t: 'combo', items: ['Nazar boncuğu', 'Arkada sallanan köpek'], pts: 3, msg: 'Dolmuş klasiği, şoför amca onayladı.' },
+      { t: 'many', tag: 'tuning', k: 3, pts: -4, msg: 'Fazla tuning, araba yılbaşı ağacına döndü.' }
+    ]
+  },
+  uzay: {
+    name: 'Uzay Görevi', emoji: '🚀', desc: 'Mars\'a gidiyorsun! Görevi başarıyla tamamlayacak 5 şey seç.',
+    hints: ['Roketsiz uzaya çıkılmaz.', 'Oksijen ve yemek hayati.', 'Bazı ekip üyeleri birbirini tamamlar.'],
+    tags: { arac: 'Araç', hayat: 'Yaşam desteği', ekip: 'Ekip', bilim: 'Bilim', garip: 'Garip' },
+    items: [
+      ['Süper roket', '🚀', 14, 'arac'], ['Uzay mekiği', '🛸', 12, 'arac'], ['Mars aracı (rover)', '🛻', 10, 'arac'], ['Kaçış kapsülü', '🪂', 8, 'arac'],
+      ['Oksijen tankları', '🫁', 13, 'hayat'], ['Uzay yemeği', '🍱', 10, 'hayat'], ['Su geri dönüşüm sistemi', '💧', 10, 'hayat'], ['Uzay giysisi', '👩‍🚀', 12, 'hayat'], ['Sera', '🌱', 8, 'hayat'],
+      ['Deneyimli kaptan', '👨‍✈️', 12, 'ekip'], ['Doktor', '🩺', 10, 'ekip'], ['Mühendis', '🔧', 11, 'ekip'], ['Botanikçi', '🌿', 8, 'ekip'], ['Robot yardımcı', '🤖', 9, 'ekip'], ['Pilot', '🧑‍✈️', 10, 'ekip'],
+      ['Teleskop', '🔭', 7, 'bilim'], ['Güneş panelleri', '☀️', 10, 'bilim'], ['Uydu anteni', '📡', 9, 'bilim'], ['3D yazıcı', '🖨️', 8, 'bilim'], ['Numune kutusu', '🧪', 6, 'bilim'],
+      ['Uzay kedisi', '🐈', 4, 'garip'], ['Türk kahvesi makinesi', '☕', 4, 'garip'], ['Gitar', '🎸', 3, 'garip'], ['Uzaylı dostu', '👽', 6, 'garip'], ['Uzay dondurması', '🍨', 4, 'garip'],
+      ['Yerçekimsiz tavla', '🎲', 2, 'garip'], ['Delik uzay giysisi', '🕳️', -8, 'hayat'], ['Bozuk pusula', '🧭', -3, 'garip'], ['Panik yapan astronot', '😱', -6, 'ekip'], ['Haritayı unutan pilot', '🗺️', -5, 'ekip']
+    ],
+    rules: [
+      { t: 'need', tag: 'arac', pts: -12, msg: 'Roket yok, görev daha başlamadan bitti.' },
+      { t: 'need', tag: 'hayat', pts: -8, msg: 'Oksijen ve yemek yok, görev kısa sürdü.' },
+      { t: 'combo', items: ['Süper roket', 'Deneyimli kaptan'], pts: 5, msg: 'Kusursuz kalkış, kaptan her şeyi kontrol altında tuttu.' },
+      { t: 'combo', items: ['Mars aracı (rover)', 'Numune kutusu'], pts: 4, msg: 'Mars\'tan ilk kaya örnekleri toplandı!' },
+      { t: 'combo', items: ['Sera', 'Botanikçi'], pts: 5, msg: 'Mars\'ta ilk patates yetişti.' },
+      { t: 'combo', items: ['Güneş panelleri', 'Mühendis'], pts: 3, msg: 'Enerji sorunu yok.' },
+      { t: 'combo', items: ['Uydu anteni', 'Teleskop'], pts: 3, msg: 'Dünya\'yla bağlantı ve muhteşem gözlemler.' },
+      { t: 'combo', items: ['Uzaylı dostu', 'Uzay kedisi'], pts: 3, msg: 'Uzaylı kediyi çok sevdi, barış sağlandı.' },
+      { t: 'combo', items: ['Türk kahvesi makinesi', 'Yerçekimsiz tavla'], pts: 3, msg: 'Uzayda kahve ve tavla, moral tavan.' },
+      { t: 'combo', items: ['Uzay giysisi', 'Delik uzay giysisi'], pts: 2, msg: 'Neyse ki yedek giysi vardı.' },
+      { t: 'combo', items: ['Pilot', 'Haritayı unutan pilot'], pts: -2, msg: 'İki pilot da yolu bilmiyor.' },
+      { t: 'max', tag: 'garip', k: 2, pts: -3, msg: 'Görev ciddiyetini kaybetti.' }
+    ]
   }
 };
 if (typeof module !== 'undefined') module.exports = TEMALAR;
