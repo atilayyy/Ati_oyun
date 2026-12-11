@@ -1,5 +1,5 @@
 /* Mezat — 2-6 kişi. Herkesin 20 TL bütçesi var, herkes tam 5 ürün alır.
-   Ürünler tek tek gelir, eli dolmayan herkes sırayla teklif verir (zorunlu, en az 1 TL). En yüksek teklif alır, eşitlikte önce veren.
+   Ürünler tek tek gelir, açık artırmayla satılır: eli dolmayanlar sırayla fiyatı yükseltir ya da çekilir, son kalan alır.
    Sonunda jüri gizli puanlara ve ikili/ceza kurallarına göre kadroları puanlar. */
 const Mezat = (() => {
   const BUDGET = 20, SLOTS = 5, SHOW = 2600;
@@ -44,26 +44,39 @@ const Mezat = (() => {
     return Math.max(1, Math.min(maxBid(s, id), b));
   }
 
+  /* Açık artırma: eli dolmayanlar sırayla ya fiyatı yükseltir ya da çekilir.
+     İlk konuşan en az 1 TL açmak zorunda. Tek kişi kalınca ürün son teklifi verene gider. */
   function startItem(s) {
     const needers = s.players.filter(p => s.owned[p.id].length < SLOTS);
     if (s.pos >= s.deck.length || !needers.length) return finish(s);
     const n = s.players.length, order = [];
     for (let k = 0; k < n; k++) { const p = s.players[(s.rot + k) % n]; if (s.owned[p.id].length < SLOTS) order.push(p.id) }
     s.rot = (s.rot + 1) % n;
-    s.bids = []; s.order = order; s.bi = 0; s.sold = null;
+    s.bids = []; s.order = order; s.bi = 0; s.sold = null; s.price = 0; s.lead = null; s.out = [];
     if (order.length === 1) { award(s, order[0], 1, true); return }
+    s.botVal = {}; for (const id of order) if ((P(s, id) || {}).bot) s.botVal[id] = botBid(s, id);
     s.phase = 'bid'; autoBids(s);
   }
-  function autoBids(s) {
-    while (s.phase === 'bid' && s.bi < s.order.length && auto(s, s.order[s.bi])) {
-      const id = s.order[s.bi]; placeBid(s, id, P(s, id) && P(s, id).bot ? botBid(s, id) : 1);
+  const inGame = s => s.order.filter(id => !s.out.includes(id));
+  function advance(s) {
+    const act = inGame(s);
+    if (s.lead && act.length === 1) return award(s, s.lead, s.price, false);
+    for (let k = 1; k <= s.order.length; k++) {
+      const i = (s.bi + k) % s.order.length, id = s.order[i];
+      if (!s.out.includes(id) && id !== s.lead) { s.bi = i; return }
     }
+    award(s, s.lead, s.price, false);
   }
-  function placeBid(s, id, amt) {
-    s.bids.push({ id, amt }); s.bi++;
-    if (s.bi >= s.order.length) {
-      let best = s.bids[0]; for (const b of s.bids) if (b.amt > best.amt) best = b;
-      award(s, best.id, best.amt, false);
+  function raise(s, id, amt) { s.price = amt; s.lead = id; s.bids.push({ id, amt }); advance(s) }
+  function fold(s, id) { s.out.push(id); s.bids.push({ id, pas: true }); advance(s) }
+  function autoBids(s) {
+    for (let guard = 0; guard < 200 && s.phase === 'bid'; guard++) {
+      const id = s.order[s.bi], mx = maxBid(s, id);
+      if (s.lead && mx <= s.price) { fold(s, id); continue } // parası yetmiyor
+      if (!auto(s, id)) return;
+      const p = P(s, id);
+      if (p && p.bot) { const want = s.botVal[id] || 1; if (!s.lead) raise(s, id, Math.min(mx, Math.max(1, Math.min(want, 1 + Math.floor(Math.random() * 2))))); else if (s.price + 1 <= Math.min(want, mx)) raise(s, id, s.price + 1); else fold(s, id) }
+      else { if (!s.lead) raise(s, id, 1); else fold(s, id) }
     }
   }
   function award(s, id, amt, alone) {
@@ -109,11 +122,12 @@ const Mezat = (() => {
     }
     if (!P(s, pid)) return s;
     if (a.type === 'bid' && s.phase === 'bid' && s.order[s.bi] === pid) {
-      const amt = a.amt | 0; if (amt < 1 || amt > maxBid(s, pid) || amt !== a.amt) return s;
-      placeBid(s, pid, amt); autoBids(s); return s;
+      const amt = a.amt | 0; if (amt <= s.price || amt < 1 || amt > maxBid(s, pid) || amt !== a.amt) return s;
+      raise(s, pid, amt); autoBids(s); return s;
     }
+    if (a.type === 'pas' && s.phase === 'bid' && s.order[s.bi] === pid && s.lead) { fold(s, pid); autoBids(s); return s }
     if (a.type === 'next' && isHost && s.phase === 'sold' && a.pos === s.pos) { s.pos++; startItem(s); return s }
-    if (a.type === 'skip' && isHost && s.phase === 'bid') { placeBid(s, s.order[s.bi], 1); autoBids(s); return s }
+    if (a.type === 'skip' && isHost && s.phase === 'bid') { const id = s.order[s.bi]; if (s.lead) fold(s, id); else raise(s, id, 1); autoBids(s); return s }
     return s;
   }
   function view(s, pid) {

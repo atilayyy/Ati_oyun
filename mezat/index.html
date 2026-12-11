@@ -54,6 +54,15 @@
 .rules{font-size:.95rem;color:var(--muted);display:flex;flex-direction:column;gap:6px;max-width:70ch}
 .rules b{color:var(--ink)}
 .log{display:flex;flex-direction:column;gap:2px;font-size:.88rem;color:var(--muted);max-height:150px;overflow:auto}
+.price{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px;border-radius:14px;background:var(--table2)}
+.price .lb{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.price b{font-family:var(--display);font-size:2.6rem;line-height:1;color:var(--accent);animation:pump .3s ease-out}
+@keyframes pump{from{transform:scale(1.3)}to{transform:none}}
+.price .ld{font-weight:800;font-size:.9rem;min-height:1.2em}
+.bid.gone{opacity:.4}.bid.gone b{font-size:.9rem}
+.hist{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:.8rem;font-weight:700;color:var(--muted)}
+.hist span.p{text-decoration:line-through}
+.hist i{font-style:normal;opacity:.5}
 </style>
 </head>
 <body>
@@ -72,7 +81,7 @@ let V, C, amt = 1, amtKey = '', nextFor = '';
 const nm = id => (V.players.find(p => p.id === id) || {}).name || '?';
 const RULES = `<div class="rules">
   <p>Herkesin <b>${Mezat.BUDGET} TL</b> bütçesi var ve herkes <b>tam ${Mezat.SLOTS} ürün</b> alacak.</p>
-  <p>Ürünler tek tek gelir. Eli dolmamış herkes <b>sırayla teklif verir, teklif zorunlu</b> (en az 1 TL). Önceki teklifleri görürsün. En yüksek teklifi veren alır ve parayı öder. Eşitlikte önce teklif veren kazanır. İlk teklif sırası her üründe kayar.</p>
+  <p>Ürünler tek tek <b>açık artırmaya</b> çıkar. Söz sırası gelen ya fiyatı yükseltir (biri 3 dedi, sen 4 dersin) ya da <b>çekilir</b>. İlk söz sahibi en az 1 TL ile açmak zorunda. Herkes çekilip tek kişi kalınca ürün son teklifi verene gider. İlk söz her üründe bir sonraki kişiye kayar.</p>
   <p>Kalan ürünler için 1'er TL ayırman gerektiği için verebileceğin en yüksek teklifi oyun kendisi sınırlar. Eli dolan, sonraki ürünlerin teklifine katılmaz. <b>Sırada ne geleceğini kimse bilmez</b>, o yüzden parayı iyi idare et.</p>
   <p><b>Sonunda jüri karar verir:</b> her ürünün gizli bir puanı var. Birbirine yakışan ikililer bonus, eksikler ve saçmalıklar ceza getirir. Eşitlikte cebinde çok para kalan kazanır.</p>
 </div>`;
@@ -125,24 +134,29 @@ function render(v, ctx) {
   const item = th.items[v.deck[v.pos]];
   const cur = v.phase === 'bid' ? v.order[v.bi] : null, myTurn = cur === me;
   const mx = Mezat.maxBid(v, me), need = Mezat.SLOTS - v.owned[me].length;
-  const k = v.pos + ':' + v.bi; if (k !== amtKey) { amtKey = k; const hi = v.bids.reduce((a, b) => Math.max(a, b.amt), 0); amt = Math.max(1, Math.min(mx, hi + (v.bids.length ? 1 : 0) || 1)) }
-  const top = v.bids.reduce((a, b) => b.amt > (a ? a.amt : 0) ? b : a, null);
-  const bids = (v.order || []).map((id, i) => {
-    const b = v.bids[i], won = v.phase === 'sold' && v.sold && v.sold.id === id;
-    return `<div class="bid ${i === v.bi && v.phase === 'bid' ? 'cur' : ''} ${won || (v.phase === 'bid' && top && b && b === top) ? 'top' : ''}"><b>${b ? b.amt + ' TL' : i === v.bi && v.phase === 'bid' ? '…' : '—'}</b><small>${id === me ? 'Sen' : esc(nm(id))}</small></div>`;
+  const k = v.pos + ':' + v.bids.length; if (k !== amtKey) { amtKey = k; amt = Math.min(mx, v.price + 1) }
+  const out = v.out || [];
+  const bids = (v.order || []).map(id => {
+    const won = v.phase === 'sold' && v.sold && v.sold.id === id, lead = v.phase === 'bid' && v.lead === id, gone = out.includes(id);
+    const lastB = [...v.bids].reverse().find(b => b.id === id && !b.pas);
+    return `<div class="bid ${id === cur ? 'cur' : ''} ${won || lead ? 'top' : ''} ${gone ? 'gone' : ''}"><b>${gone ? 'çekildi' : lastB ? lastB.amt + ' TL' : id === cur ? '…' : '—'}</b><small>${id === me ? 'Sen' : esc(nm(id))}</small></div>`;
   }).join('');
+  const hist = v.phase === 'bid' && v.bids.length ? `<div class="hist">${v.bids.map(b => `<span class="${b.pas ? 'p' : ''}">${esc(b.id === me ? 'Sen' : nm(b.id))}: ${b.pas ? 'çekildi' : b.amt + ' TL'}</span>`).join('<i>→</i>')}</div>` : '';
+  const price = v.phase === 'bid' ? `<div class="price"><span class="lb">${v.lead ? 'Şu anki fiyat' : 'Açılış bekleniyor'}</span><b>${v.price} TL</b><span class="ld">${v.lead ? (v.lead === me ? 'En yüksek teklif senin!' : esc(nm(v.lead)) + ' önde') : ''}</span></div>` : '';
 
   let ctrl;
   if (v.phase === 'sold') {
     const s = v.sold;
-    ctrl = `<p style="margin:0"><strong>${s.id === me ? 'Senin oldu!' : esc(nm(s.id)) + ' aldı.'}</strong> ${s.alone ? 'Eli dolmayan tek kişi kaldığı için 1 TL\'ye gitti.' : s.amt + ' TL ödedi.'}</p>`;
+    ctrl = `<p style="margin:0"><strong>${s.id === me ? 'Senin oldu!' : esc(nm(s.id)) + ' aldı.'}</strong> ${s.alone ? 'Eli dolmayan tek kişi kaldığı için 1 TL\'ye gitti.' : 'Satış fiyatı ' + s.amt + ' TL.'}</p>`;
   } else if (myTurn) {
-    ctrl = `<div class="stepper"><button class="pm" id="minus" ${amt <= 1 ? 'disabled' : ''}>−</button><span class="amt">${amt} TL</span><button class="pm" id="plus" ${amt >= mx ? 'disabled' : ''}>+</button>
-        <button class="btn" id="bid">Teklif ver</button></div>
-      <div class="quick">${[...new Set([1, 2, 3, 5, mx])].filter(n => n <= mx).map(n => `<button data-a="${n}">${n === mx ? 'Hepsi: ' + n : n} TL</button>`).join('')}</div>
-      <p class="muted" style="margin:0">Cebinde ${v.money[me]} TL var, ${need} ürün daha alman lazım. En fazla ${mx} TL verebilirsin.${top ? ` Şu an en yüksek: ${top.amt} TL (${esc(top.id === me ? 'sen' : nm(top.id))}). Eşitlikte önce veren kazanır.` : ' İlk teklif senden.'}</p>`;
+    const lo = v.price + 1;
+    ctrl = `<div class="stepper"><button class="pm" id="minus" ${amt <= lo ? 'disabled' : ''}>−</button><span class="amt">${amt} TL</span><button class="pm" id="plus" ${amt >= mx ? 'disabled' : ''}>+</button>
+        <button class="btn" id="bid">${v.lead ? 'Artır' : 'Aç'}</button>${v.lead ? '<button class="btn ghost" id="pas">Çekil</button>' : ''}</div>
+      <div class="quick">${[...new Set([lo, lo + 1, lo + 2, lo + 4, mx])].filter(n => n <= mx).map(n => `<button data-a="${n}">${n === mx ? 'Hepsi: ' + n : n} TL</button>`).join('')}</div>
+      <p class="muted" style="margin:0">${v.lead ? `Fiyat ${v.price} TL. Ya en az ${lo} TL de ya da çekil; çekilirsen bu üründe söz hakkın biter.` : 'Açılış senden: en az 1 TL ile başlat.'} Cebinde ${v.money[me]} TL, ${need} ürün daha alman lazım, en fazla ${mx} TL verebilirsin.</p>`;
   } else if (need === 0) ctrl = '<p class="muted" style="margin:0">5 ürünün tamam, diğerlerini izliyorsun.</p>';
-  else ctrl = `<p style="margin:0"><strong>Sıra ${esc(ek(nm(cur), 'de'))}.</strong> <span class="muted">Teklifini bekliyoruz...</span></p>`;
+  else if (out.includes(me)) ctrl = '<p class="muted" style="margin:0">Bu üründen çekildin, artırma sürüyor...</p>';
+  else ctrl = `<p style="margin:0"><strong>Söz ${esc(ek(nm(cur), 'de'))}.</strong> <span class="muted">${v.lead ? 'Artıracak mı, çekilecek mi?' : 'Açılış teklifi bekleniyor...'}</span></p>`;
 
   const ppl = P.map(p => {
     const own = v.owned[p.id];
@@ -154,17 +168,18 @@ function render(v, ctx) {
     <section class="panel">
       <div class="item"><span class="em">${item[1]}</span><span class="nm">${esc(item[0])}</span><span class="tg">${esc(th.tags[item[3]])}</span>
         ${v.phase === 'sold' ? `<span class="soldto">${esc(v.sold.id === me ? 'Sen' : nm(v.sold.id))} · ${v.sold.amt} TL</span>` : ''}</div>
-      <div class="bids">${bids}</div>
+      ${price}<div class="bids">${bids}</div>${hist}
       ${ctrl}
-      ${isHost && v.phase === 'bid' && !myTurn && v.players.some(p => p.id === cur && p.online === false) ? '<button class="btn ghost small" id="skip">Bağlantısı kopan için 1 TL ver</button>' : ''}
+      ${isHost && v.phase === 'bid' && !myTurn && v.players.some(p => p.id === cur && p.online === false) ? '<button class="btn ghost small" id="skip">Bağlantısı kopanı geç</button>' : ''}
     </section>
     <section class="panel"><span class="label">Kadrolar</span><div class="ppl">${ppl}</div></section>
     <details class="panel"><summary>Kurallar ve jüri ipuçları</summary>${RULES}<ul class="hints">${th.hints.map(h => `<li>${esc(h)}</li>`).join('')}</ul></details>`;
 
   const on = (s, f) => { const b = app.querySelector(s); if (b) b.onclick = f };
-  on('#minus', () => { amt = Math.max(1, amt - 1); render(V, C) });
+  on('#minus', () => { amt = Math.max(v.price + 1, amt - 1); render(V, C) });
   on('#plus', () => { amt = Math.min(mx, amt + 1); render(V, C) });
   on('#bid', () => ctx.act({ type: 'bid', amt }));
+  on('#pas', () => ctx.act({ type: 'pas' }));
   on('#skip', () => ctx.act({ type: 'skip' }));
   app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { amt = +b.dataset.a; render(V, C) });
 }
