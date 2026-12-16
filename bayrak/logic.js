@@ -102,6 +102,13 @@ const Bayrak = (() => {
     }
     return v;
   }
-  return { create, act, view, makeQs, TIME, SHOW, MODES };
+  /* Bilgisayar: kolayda %70, zorda %50 bilir */
+  function bot(v, id, mem, s) {
+    if (v.phase !== 'q' || v.ans[id]) return null;
+    const q = s.qs[s.cur], ms = 2000 + Math.random() * 6500;
+    const k = Math.random() < (s.diff === 'kolay' ? .7 : .5) ? q.right : Math.floor(Math.random() * 4);
+    return { a: { type: 'answer', k, ms }, wait: ms, key: 'q' + v.cur };
+  }
+  return { create, act, view, bot, maxPlayers: 8, makeQs, TIME, SHOW, MODES };
 })();
 if (typeof module !== 'undefined') module.exports = Bayrak;

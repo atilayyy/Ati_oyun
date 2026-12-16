@@ -62,6 +62,15 @@ const Tahmin = (() => {
     const n = parseFloat(t); if (!isFinite(n)) return null;
     return (neg ? -n : n) * mul;
   }
-  return { create, act, view, parse, TIME };
+  /* Bilgisayar: gerçeğe yakın ama yanılan bir tahmin */
+  function bot(v, id, mem, s) {
+    if (v.phase !== 'q' || id in v.ans) return null;
+    const ans = bank()[s.qs[s.cur]][2]; let u = 0; for (let i = 0; i < 6; i++) u += Math.random();
+    let g = ans * Math.exp((u - 3) / 1.2 * .3);
+    if (Math.abs(ans) >= 10) g = Math.round(g); else g = Math.round(g * 10) / 10;
+    if (Math.abs(ans) > 1900 && Math.abs(ans) < 2100) g = Math.round(ans + (u - 3) * 25); // yıllar
+    return { a: { type: 'answer', v: g }, wait: 6000 + Math.random() * 14000, key: 'q' + v.cur };
+  }
+  return { create, act, view, bot, maxPlayers: 8, parse, TIME };
 })();
 if (typeof module !== 'undefined') module.exports = Tahmin;

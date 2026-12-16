@@ -72,7 +72,7 @@ const Ati = (() => {
     function draw(view) { opts.render(view, ctx()) }
 
     /* ---------- bilgisayar oyuncular (sadece ev sahibinde) ----------
-       logic.bot(view, botId, mem) -> null | action | {a, wait, key}. Bot yalnız kendi görünümünü görür. */
+       logic.bot(view, botId, mem, state) -> null | action | {a, wait, key}. Bot kendi görünümüyle oynar; tam durum sadece bilgi yarışmalarında "bilme ihtimali" için kullanılır. */
     const botTimers = {}, botMem = {};
     function botTick() {
       if (!opts.logic.bot || !state || !state.players) return;
@@ -81,7 +81,7 @@ const Ati = (() => {
         if (!p.bot) continue; ids.add(p.id);
         const mem = botMem[p.id] || (botMem[p.id] = {});
         let r = null;
-        try { r = opts.logic.bot(opts.logic.view(state, p.id), p.id, mem) } catch (e) { console.error(e) }
+        try { r = opts.logic.bot(opts.logic.view(state, p.id), p.id, mem, state) } catch (e) { console.error(e) }
         if (r && !r.a) r = { a: r };
         const t = botTimers[p.id];
         if (!r) { if (t) { clearTimeout(t.h); delete botTimers[p.id] } continue }

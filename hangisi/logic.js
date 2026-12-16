@@ -60,6 +60,11 @@ const Hangisi = (() => {
     if (v.phase === 'q') for (const id in v.ans) if (id !== pid) v.ans[id] = { hidden: true };
     return v;
   }
-  return { create, act, view, correctSide, makeRounds, TIME };
+  function bot(v, id, mem, s) {
+    if (v.phase !== 'q' || v.ans[id]) return null;
+    const ms = 1500 + Math.random() * 4500, r = correctSide(s.qs[s.cur]);
+    return { a: { type: 'answer', k: Math.random() < .68 ? r : 1 - r, ms }, wait: ms, key: 'q' + v.cur };
+  }
+  return { create, act, view, bot, maxPlayers: 8, correctSide, makeRounds, TIME };
 })();
 if (typeof module !== 'undefined') module.exports = Hangisi;

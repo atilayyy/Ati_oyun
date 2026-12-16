@@ -52,6 +52,20 @@ const SayiBul = (() => {
     }
     return v;
   }
-  return { create, act, view, valid, score };
+  /* Bilgisayar: ipuçlarına uyan sayılardan birini seçer (ara sıra bir ipucunu gözden kaçırır) */
+  function allNums(n) { const out = []; const rec = (p) => { if (p.length === n) { out.push(p); return } for (let d = 0; d <= 9; d++) { const c = String(d); if (!p && c === '0') continue; if (!p.includes(c)) rec(p + c) } }; rec(''); return out }
+  function bot(v, id) {
+    const idx = v.players.findIndex(p => p.id === id);
+    if (v.phase === 'set' && v.secret[id] === undefined) { const all = allNums(v.n); return { a: { type: 'secret', v: all[Math.floor(Math.random() * all.length)] }, wait: 1500 } }
+    if (v.phase !== 'play' || v.turn !== idx) return null;
+    const hist = v.g[id];
+    let skip = hist.length > 2 && Math.random() < .5 ? Math.floor(Math.random() * hist.length) : -1;
+    let cand = allNums(v.n).filter(x => hist.every((h, i) => i === skip || (r => r.p === h.p && r.m === h.m)(score(h.v, x))));
+    if (!cand.length) cand = allNums(v.n).filter(x => hist.every(h => (r => r.p === h.p && r.m === h.m)(score(h.v, x))));
+    const tried = new Set(hist.map(h => h.v)); cand = cand.filter(x => !tried.has(x));
+    if (!cand.length) cand = allNums(v.n);
+    return { a: { type: 'guess', v: cand[Math.floor(Math.random() * cand.length)] }, wait: 2500 + Math.random() * 2500 };
+  }
+  return { create, act, view, bot, maxPlayers: 2, valid, score };
 })();
 if (typeof module !== 'undefined') module.exports = SayiBul;

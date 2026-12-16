@@ -51,6 +51,14 @@ const Harita = (() => {
     delete v.used;
     return v;
   }
-  return { create, act, view, km, TIME };
+  /* Bilgisayar: gerçek yerin çevresine sapmayla işaretler */
+  function bot(v, id, mem, s) {
+    if (v.phase !== 'q' || id in v.ans) return null;
+    const c = data()[s.mode].cities[s.qs[s.cur]], g = () => { let u = 0; for (let i = 0; i < 6; i++) u += Math.random(); return (u - 3) / 1.2 };
+    const sd = s.mode === 'tr' ? 1.3 : 7;
+    const lat = Math.max(-85, Math.min(85, c[1] + g() * sd)), lon = Math.max(-180, Math.min(180, c[2] + g() * sd * 1.3));
+    return { a: { type: 'answer', lat, lon }, wait: 4000 + Math.random() * 9000, key: 'q' + v.cur };
+  }
+  return { create, act, view, bot, maxPlayers: 8, km, TIME };
 })();
 if (typeof module !== 'undefined') module.exports = Harita;

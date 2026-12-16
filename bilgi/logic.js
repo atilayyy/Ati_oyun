@@ -56,6 +56,13 @@ const Bilgi = (() => {
     delete v.used;
     return v;
   }
-  return { create, act, view, TIME, CATS };
+  /* Bilgisayar: soruyu %60 bilir, 3-11 sn içinde cevaplar */
+  function bot(v, id, mem, s) {
+    if (v.phase !== 'q' || v.ans[id]) return null;
+    const q = s.qs[s.cur], ms = 3000 + Math.random() * 8000;
+    const k = Math.random() < .6 ? q.order.indexOf(0) : Math.floor(Math.random() * 4);
+    return { a: { type: 'answer', k }, wait: ms, key: 'q' + v.cur };
+  }
+  return { create, act, view, bot, maxPlayers: 8, TIME, CATS };
 })();
 if (typeof module !== 'undefined') module.exports = Bilgi;

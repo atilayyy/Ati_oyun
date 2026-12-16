@@ -84,6 +84,18 @@ const Pasa = (() => {
     delete v.startAt;
     return v;
   }
-  return { create, act, view, judge, fold, LET, DURS };
+  /* Bilgisayar: harfi %42 bilir, %33 pas der, gerisinde yanlış cevap verir */
+  function bot(v, id, mem, s) {
+    if (v.phase !== 'play' || !s.st[id] || s.st[id].done) return null;
+    const me = s.st[id], i = me.cur, last = nextOpen(me.res, i) === i;
+    const r = Math.random(), wait = Math.max(0, s.startAt - Date.now()) + 2500 + Math.random() * 4000;
+    let a;
+    if (r < .42) a = { type: 'answer', text: s.qs[i].a[0] };
+    else if (r < .75 && !last && me.res[i] !== 3) a = { type: 'pas' };
+    else a = { type: 'answer', text: '-' };
+    Object.assign(a, { game: s.game, i });
+    return { a, wait, key: s.game + ':' + i + ':' + (me.n || 0) };
+  }
+  return { create, act, view, bot, maxPlayers: 8, judge, fold, LET, DURS };
 })();
 if (typeof module !== 'undefined') module.exports = Pasa;

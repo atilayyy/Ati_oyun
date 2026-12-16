@@ -47,6 +47,13 @@ const Refleks = (() => {
     if (v.phase === 'round') for (const id in v.res) if (id !== pid) v.res[id] = 'x';
     return v;
   }
-  return { create, act, view, TIMEOUT };
+  /* Bilgisayar: 230-420 ms tepki, kandırmacada ara sıra erken basar */
+  function bot(v, id) {
+    if (v.phase !== 'round' || id in v.res) return null;
+    const early = v.mode === 'kandir' && v.script.decoy && Math.random() < .2;
+    const rt = early ? -1 : Math.round(230 + Math.random() * 190);
+    return { a: { type: 'press', round: v.round, rt }, wait: (early ? v.script.decoy : v.script.wait) + Math.max(rt, 200) + 600, key: 'r' + v.round };
+  }
+  return { create, act, view, bot, maxPlayers: 4, TIMEOUT };
 })();
 if (typeof module !== 'undefined') module.exports = Refleks;
