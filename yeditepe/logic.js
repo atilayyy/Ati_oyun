@@ -310,6 +310,134 @@ const YediTepe = (() => {
     if (v.lastSteal && v.lastSteal.by !== pid && v.lastSteal.from !== pid) v.lastSteal = null;
     return v;
   }
-  return { create, act, view, vp, longestFor, rates, roadOK, distanceOK, vertTouchesRoad, countB, canPay, total, LIMIT, WIN };
+  /* ---- Bilgisayar ---- */
+  const PIP = n => n ? 6 - Math.abs(7 - n) : 0;
+  function vVal(s, v, id) {
+    let sc = 0; const kinds = new Set();
+    for (const h of VERT[v].hexes) { const x = s.hexes[h]; if (x.t === 'col') continue; sc += PIP(x.n) * (h === s.robber ? .3 : 1); kinds.add(x.t) }
+    sc += kinds.size * 1.2;
+    for (const p of s.ports) if (EDGE[p.e].v.includes(v)) sc += p.t === '3' ? 1 : 1.5;
+    return sc;
+  }
+  const spots = (s, id) => VERT.map((_, v) => v).filter(v => distanceOK(s, v) && vertTouchesRoad(s, id, v));
+  function missing(H, cost) { let n = 0; for (const r in cost) n += Math.max(0, cost[r] - H[r]); return n }
+  function roadPlan(s, id) {
+    // ağımdan 3 kenar içinde ulaşılabilecek en iyi boş yer → ilk yol
+    const mine = new Set(); VERT.forEach((V, v) => { const o = vOwner(s, v); if (o === id || (o == null && vertTouchesRoad(s, id, v))) mine.add(v) });
+    let best = null; const seen = new Map(); let q = [...mine].map(v => ({ v, first: null, d: 0 }));
+    q.forEach(n => seen.set(n.v, 0));
+    while (q.length) {
+      const nq = [];
+      for (const n of q) {
+        if (n.d && distanceOK(s, n.v)) { const sc = vVal(s, n.v, id) - n.d * 1.5; if (!best || sc > best.sc) best = { sc, e: n.first } }
+        if (n.d >= 3) continue;
+        for (const e of VERT[n.v].edges) {
+          if (s.eb[e] != null) continue;
+          const u = EDGE[e].v[0] === n.v ? EDGE[e].v[1] : EDGE[e].v[0];
+          const o = vOwner(s, u); if (o != null && o !== id) continue;
+          if (seen.has(u)) continue; seen.set(u, n.d + 1);
+          nq.push({ v: u, first: n.first == null ? e : n.first, d: n.d + 1 });
+        }
+      }
+      q = nq;
+    }
+    if (best && best.e != null && roadOK(s, id, best.e)) return best.e;
+    const any = EDGE.map((_, e) => e).filter(e => roadOK(s, id, e));
+    return any.length ? any[Math.floor(Math.random() * any.length)] : null;
+  }
+  function target(s, id) {
+    const H = s.hands[id], opts = [];
+    if (countB(s, id, 'ev') > 0 && countB(s, id, 'konak') < LIMIT.konak) opts.push(['konak', 0]);
+    const sp = spots(s, id);
+    if (sp.length && countB(s, id, 'ev') < LIMIT.ev) opts.push(['ev', .1]);
+    else if (countB(s, id, 'yol') < LIMIT.yol && countB(s, id, 'ev') < LIMIT.ev) opts.push(['yol', .5]);
+    if (s.deckCount > 0) opts.push(['kart', 1.2]);
+    let best = null;
+    for (const [k, pen] of opts) { const m = missing(H, COST[k]) + pen; if (!best || m < best.m) best = { k, m } }
+    return best ? best.k : null;
+  }
+  function bestRobberHex(s, id) {
+    const lead = Math.max(...s.order.map(x => s.vp[x] || 0));
+    let best = null;
+    s.hexes.forEach((h, i) => {
+      if (i === s.robber || h.t === 'col') return;
+      let sc = 0, mineHere = false;
+      for (const v of HEX[i].verts) { const b = s.vb[v]; if (!b) continue; if (b.o === id) mineHere = true; else sc += PIP(h.n) * (b.city ? 2 : 1) * (1 + ((s.vp[b.o] || 0) === lead ? .5 : 0)) }
+      if (mineHere) sc -= 20;
+      if (!best || sc > best.sc) best = { sc, i };
+    });
+    return best.i;
+  }
+  function bot(v, id, mem) {
+    if (v.phase === 'setup') {
+      if (cur(v) !== id) return null;
+      if (v.setupNeed === 'ev') {
+        let best = null;
+        VERT.forEach((_, x) => { if (!distanceOK(v, x)) return; const sc = vVal(v, x, id) + Math.random() * .5; if (!best || sc > best.sc) best = { sc, x } });
+        return { a: { type: 'place', v: best.x }, wait: 1300 };
+      }
+      let best = null;
+      for (const e of VERT[v.setupV].edges) {
+        if (v.eb[e] != null) continue;
+        const u = EDGE[e].v[0] === v.setupV ? EDGE[e].v[1] : EDGE[e].v[0];
+        let sc = Math.random() * .3; for (const w of VERT[u].adj) if (w !== v.setupV && distanceOK(v, w)) sc = Math.max(sc, vVal(v, w, id));
+        if (!best || sc > best.sc) best = { sc, e };
+      }
+      return { a: { type: 'road', e: best.e }, wait: 900 };
+    }
+    if (v.phase !== 'play') return null;
+    const H = v.hands[id];
+    if (v.sub === 'discard' && v.discard && v.discard[id]) {
+      const c = {}, h = Object.assign({}, H); let n = v.discard[id];
+      while (n--) { const r = RES.reduce((a, b) => h[b] > h[a] ? b : a); h[r]--; c[r] = (c[r] || 0) + 1 }
+      return { a: { type: 'discard', cards: c }, wait: 1200 };
+    }
+    if (v.trade && v.trade.from !== id && v.sub === 'main' && !v.trade.resp[id]) {
+      const T = v.trade, t = target(v, id), after = Object.assign({}, H);
+      let ok = canPay(H, T.get) && (v.vp[T.from] || 0) < 8;
+      if (ok) { for (const r in T.get) after[r] -= T.get[r]; for (const r in T.give) after[r] += T.give[r]; ok = t && missing(after, COST[t]) < missing(H, COST[t]) && total(after) >= total(H) - 1 }
+      return { a: { type: 'respond', ok: !!ok }, wait: 1500 };
+    }
+    if (cur(v) !== id) return null;
+    if (mem.turn !== v.turnNo) { mem.turn = v.turnNo; mem.trades = 0; mem.offered = false }
+    const dev = (k) => !v.devPlayed && v.dev[id].some(c => c.k === k && c.t < v.turnNo);
+    const robberOnMe = HEX[v.robber] && HEX[v.robber].verts.some(x => vOwner(v, x) === id);
+    if (v.sub === 'roll') {
+      if (dev('yeniceri') && robberOnMe) return { type: 'play', k: 'yeniceri' };
+      return { a: { type: 'roll' }, wait: 1000 };
+    }
+    if (v.sub === 'robber') return { a: { type: 'robber', h: bestRobberHex(v, id) }, wait: 1200 };
+    if (v.sub === 'steal') return { type: 'steal', id: v.stealC.reduce((a, b) => (v.cards[b] + (v.vp[b] || 0)) > (v.cards[a] + (v.vp[a] || 0)) ? b : a) };
+    if (v.sub === 'roads') { const e = roadPlan(v, id); return e == null ? { type: 'endfree' } : { type: 'road', e } }
+    if (v.sub !== 'main') return null;
+    if (v.trade && v.trade.from === id) return { type: 'cancelTrade' };
+    const t = target(v, id);
+    // inşa
+    if (canPay(H, COST.konak) && countB(v, id, 'konak') < LIMIT.konak) {
+      const evs = Object.keys(v.vb).map(Number).filter(x => v.vb[x].o === id && !v.vb[x].city);
+      if (evs.length) return { type: 'build', k: 'konak', v: evs.reduce((a, b) => vVal(v, b, id) > vVal(v, a, id) ? b : a) };
+    }
+    const sp = spots(v, id);
+    if (canPay(H, COST.ev) && sp.length && countB(v, id, 'ev') < LIMIT.ev) return { type: 'build', k: 'ev', v: sp.reduce((a, b) => vVal(v, b, id) > vVal(v, a, id) ? b : a) };
+    if (t === 'yol' && canPay(H, COST.yol) && countB(v, id, 'yol') < LIMIT.yol) { const e = roadPlan(v, id); if (e != null) return { type: 'build', k: 'yol', e } }
+    // gelişim kartları
+    if (dev('yeniceri') && (robberOnMe || v.knights[id] >= 2)) return { type: 'play', k: 'yeniceri' };
+    if (dev('yol2') && !sp.length) return { type: 'play', k: 'yol2' };
+    if (dev('bereket') && t) { const need = RES.filter(r => (COST[t][r] || 0) > H[r]); const r1 = need[0] || 'mermer', r2 = need[1] || need[0] || 'bugday'; if (v.bank[r1] > 1 && v.bank[r2] > 1) return { type: 'play', k: 'bereket', r1, r2 } }
+    if (dev('tekel') && t) { const need = RES.filter(r => (COST[t][r] || 0) > H[r]); if (need.length) return { type: 'play', k: 'tekel', r: need[0] } }
+    if (t === 'kart' && canPay(H, COST.kart)) return { type: 'build', k: 'kart' };
+    // banka takası: hedef için eksik olanı, fazlalıktan al
+    if (t && mem.trades < 4) {
+      const need = RES.filter(r => (COST[t][r] || 0) > H[r] && v.bank[r] > 0);
+      for (const r of need) for (const g of RES) {
+        if (g === r) continue;
+        if (H[g] - (COST[t][g] || 0) >= v.rates[g]) { mem.trades++; return { type: 'bank', give: g, get: r } }
+      }
+    }
+    if (canPay(H, COST.yol) && countB(v, id, 'yol') < LIMIT.yol && total(H) >= 6) { const e = roadPlan(v, id); if (e != null) return { type: 'build', k: 'yol', e } }
+    if (canPay(H, COST.kart) && total(H) >= 7) return { type: 'build', k: 'kart' };
+    return { a: { type: 'end' }, wait: 1200 };
+  }
+  return { create, act, view, bot, maxPlayers: 4, vp, longestFor, rates, roadOK, distanceOK, vertTouchesRoad, countB, canPay, total, LIMIT, WIN };
 })();
 if (typeof module !== 'undefined') module.exports = YediTepe;
