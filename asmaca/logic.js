@@ -75,6 +75,25 @@ const Asmaca = (() => {
     if (v.phase === 'pick' && idx !== v.setter) delete v.err;
     return v;
   }
-  return { create, act, view, ALPHA, MAX, setLoader: f => loader = f };
+  /* Bilgisayar: kelimeyi rastgele seçer; tahminde, desene uyan kelimelerde en sık geçen harfi söyler */
+  const FREQ = 'aeinrlkıdmyutsboüşzgçhğvcöpfj';
+  function bot(v, id) {
+    const idx = v.players.findIndex(p => p.id === id);
+    if (v.phase === 'pick' && v.setter === idx) return { a: { type: 'random' }, wait: 1200 };
+    if (v.phase !== 'play' || v.setter === idx || !v.mask) return null;
+    const n = v.mask.length, L = cache[n];
+    if (!L) { list(n).catch(() => {}); return { a: { type: 'noop' }, wait: 1200, key: 'yukle' + n } }
+    const g = v.guessed, wrongL = g.filter(ch => !v.mask.includes(ch));
+    const fit = w => { const ch = Array.from(w); return ch.length === n && ch.every((c, i) => v.mask[i] ? c === v.mask[i] : !g.includes(c)) && !v.wrongWords.includes(w) };
+    let cand = L.a.filter(fit); if (!cand.length) { cand = []; for (const w of L.v) if (fit(w)) { cand.push(w); if (cand.length > 3000) break } }
+    const key = 'g' + g.length + ':' + v.wrongWords.length, wait = 1800 + Math.random() * 2200;
+    if (cand.length && cand.length <= 2 && Math.random() < .6) return { a: { type: 'solve', w: cand[0] }, wait, key };
+    const cnt = {}; for (const w of cand) for (const c of new Set(Array.from(w))) if (!g.includes(c)) cnt[c] = (cnt[c] || 0) + 1;
+    let order = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+    if (!order.length) order = Array.from(FREQ).filter(c => !g.includes(c));
+    const l = Math.random() < .25 ? order[Math.floor(Math.random() * Math.min(4, order.length))] : order[0];
+    return { a: { type: 'letter', l }, wait, key };
+  }
+  return { create, act, view, bot, maxPlayers: 2, ALPHA, MAX, setLoader: f => loader = f };
 })();
 if (typeof module !== 'undefined') module.exports = Asmaca;

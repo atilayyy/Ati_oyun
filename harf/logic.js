@@ -62,6 +62,32 @@ const Harf = (() => {
     delete v.startAt;
     return v;
   }
-  return { create, act, view, pts, adj, pathOK, DURS, ALPHA };
+  /* Bilgisayar: tablodaki kelimelerin bir kısmını (kısalar daha sık) zamana yayarak bulur.
+     Sözlük sayfada yüklü (DICT); yoksa hiçbir şey yapmaz. */
+  function findPath(board, w) {
+    const L = Array.from(w), go = (i, at, used) => {
+      if (i === L.length) return used;
+      for (let c = 0; c < 16; c++) if (board[c] === L[i] && !used.includes(c) && (i === 0 || adj(at, c))) { const r = go(i + 1, c, used.concat(c)); if (r) return r }
+      return null;
+    };
+    return go(0, -1, []);
+  }
+  function bot(v, id, mem) {
+    if (v.phase !== 'play' || !v.found || !v.found[id]) return null;
+    if (mem.game !== v.game) {
+      mem.game = v.game; mem.list = [];
+      if (typeof solve === 'function' && typeof DICT !== 'undefined' && DICT) {
+        const all = solve(v.board);
+        for (const w of all) { const n = Array.from(w).length; if (Math.random() < (n <= 3 ? .45 : n === 4 ? .35 : n === 5 ? .25 : .15)) mem.list.push(w) }
+        mem.list.sort(() => Math.random() - .5);
+      }
+    }
+    if (v.left <= 0) return null;
+    const w = mem.list.find(x => !v.found[id].includes(x)); if (!w) return null;
+    const path = findPath(v.board, w); if (!path) { mem.list = mem.list.filter(x => x !== w); return null }
+    const per = v.left / Math.max(1, mem.list.filter(x => !v.found[id].includes(x)).length);
+    return { a: { type: 'word', game: v.game, w, path }, wait: Math.max(0, v.wait) + Math.min(9000, Math.max(1800, per * (.6 + Math.random() * .6))), key: 'w' + w };
+  }
+  return { create, act, view, bot, maxPlayers: 8, pts, adj, pathOK, DURS, ALPHA };
 })();
 if (typeof module !== 'undefined') module.exports = Harf;

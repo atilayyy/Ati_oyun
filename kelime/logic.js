@@ -131,6 +131,28 @@ const Kelime = (() => {
     }
     return v;
   }
-  return { create, act, view, evaluate, maxFor, list, ALPHA, setLoader: f => loader = f };
+  /* Bilgisayar: ipuçlarına uyan kelimelerden birini dener (bazen bir ipucunu gözden kaçırır) */
+  function bot(v, id) {
+    if (v.phase === 'pick' && v.setterId === id) {
+      const n = 5, L = cache[n];
+      if (!L) { list(n).catch(() => {}); return { a: { type: 'noop' }, wait: 1200, key: 'yukle' + n } }
+      return { a: { type: 'setword', w: L.a[Math.floor(Math.random() * Math.min(L.a.length, 800))] }, wait: 1500 };
+    }
+    if (v.phase !== 'play') return null;
+    let rows;
+    if (v.shared) { if (v.players[v.turnIdx].id !== id) return null; rows = v.shared }
+    else { const b = v.boards[id]; if (!b || b.done) return null; rows = b.rows }
+    const L = cache[v.len];
+    if (!L) { list(v.len).catch(() => {}); return { a: { type: 'noop' }, wait: 1200, key: 'yukle' + v.len } }
+    const skip = rows.length >= 2 && Math.random() < .35 ? rows.length - 1 : -1;
+    const ok = (w, sk) => rows.every((r, i) => i === sk || evaluate(r.w, w) === r.r);
+    const tried = new Set(rows.map(r => r.w));
+    let cand = L.a.filter(w => !tried.has(w) && ok(w, skip));
+    if (!cand.length) cand = L.a.filter(w => !tried.has(w) && ok(w, -1));
+    if (!cand.length) cand = L.a.filter(w => !tried.has(w));
+    const w = cand[Math.floor(Math.random() * cand.length)];
+    return { a: { type: 'guess', w }, wait: 4000 + Math.random() * 6000, key: 'r' + rows.length };
+  }
+  return { create, act, view, bot, evaluate, maxFor, list, ALPHA, setLoader: f => loader = f };
 })();
 if (typeof module !== 'undefined') module.exports = Kelime;

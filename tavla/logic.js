@@ -189,7 +189,6 @@ const Tavla = (() => {
     return best;
   }
   function bot(v, id) {
-    if (v.phase === 'gameEnd') return { a: { type: 'next' }, wait: 3500 };
     if (v.phase !== 'play' || v.seat[v.cur] !== id) return null;
     if (!v.rolled) return { a: { type: 'roll' }, wait: 900 };
     const L = v.legal || [];

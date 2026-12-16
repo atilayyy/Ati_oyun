@@ -47,6 +47,44 @@ const Blok = (() => {
     delete v.startAt;
     return v;
   }
-  return { create, act, view, DURS, COUNT };
+  /* Bilgisayar: aynı tohumla kendi tahtasını oynar; satır/sütun patlatmayı ve boşluk bırakmamayı sever */
+  const ENG = () => (typeof BlokEngine !== 'undefined' ? BlokEngine : require('./engine.js'));
+  function holes(b) {
+    let h = 0;
+    for (let i = 0; i < 64; i++) if (!b[i]) { const r = i >> 3, c = i & 7; let n = 0, f = 0; for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const R = r + dr, C = c + dc; if (R < 0 || C < 0 || R > 7 || C > 7) continue; n++; if (b[R * 8 + C]) f++ } if (f === n) h++ }
+    return h;
+  }
+  let BIG = null;
+  function roomy(E, g) {
+    if (!BIG) { const key = cs => JSON.stringify(cs); const want = [[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]], [[0,0],[0,1],[0,2],[0,3],[0,4]], [[0,0],[1,0],[2,0],[3,0],[4,0]]].map(key); BIG = E.SHAPES.map((cs, i) => want.includes(key(cs)) ? i : -1).filter(i => i >= 0) }
+    let n = 0; for (const sh of BIG) for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (E.fits(g, sh, r, c)) n++;
+    return Math.min(n, 30) * 1.5;
+  }
+  function bot(v, id, mem) {
+    if (v.phase !== 'play' || !v.res[id] || v.res[id].over) return null;
+    const E = ENG();
+    if (mem.game !== v.game) { mem.game = v.game; mem.g = E.create(v.seed); mem.next = null }
+    const r = v.res[id], g = mem.g;
+    if (mem.next && r.n < mem.next.n) return mem.out;
+    const rep = (over, wait) => { mem.next = { n: over ? 1e9 : g.moves }; mem.out = { a: { type: 'report', game: v.game, score: g.score, b: g.board.join(''), n: g.moves, combo: g.best, over }, wait, key: 'n' + g.moves + over }; return mem.out };
+    if (v.wait > 0) return { a: { type: 'noop' }, wait: v.wait + 300, key: 'bekle' + v.game };
+    if (v.left != null && v.left <= 0) return rep(true, 200);
+    let best = null, bs = -1e9;
+    g.tray.forEach((p, slot) => {
+      if (!p) return;
+      for (let rr = 0; rr < 8; rr++) for (let cc = 0; cc < 8; cc++) {
+        if (!E.fits(g, p.s, rr, cc)) continue;
+        const t = JSON.parse(JSON.stringify(g)), res = E.place(t, slot, rr, cc);
+        let sc = res.gain * 3 - holes(t.board) * 8 + roomy(E, t) + Math.random() * 2;
+        for (const q of t.tray) if (q && !E.anyFit(t, q.s)) sc -= 300;
+        if (t.over) sc -= 1000;
+        if (sc > bs) { bs = sc; best = [slot, rr, cc] }
+      }
+    });
+    if (!best) return rep(true, 300);
+    E.place(g, ...best);
+    return rep(g.over, 1400 + Math.random() * 1600);
+  }
+  return { create, act, view, bot, maxPlayers: 8, DURS, COUNT };
 })();
 if (typeof module !== 'undefined') module.exports = Blok;

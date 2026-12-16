@@ -32,8 +32,8 @@
 .slot.empty{cursor:default;background:transparent}
 .piece{display:grid;gap:0}
 .piece .pc{border-radius:3px;margin:1px}
-.ghost{position:fixed;z-index:50;pointer-events:none;display:grid;opacity:.9;filter:drop-shadow(0 8px 10px rgba(0,0,0,.4))}
-.ghost .pc{border-radius:4px;margin:1px}
+.dragghost{position:fixed;z-index:50;pointer-events:none;display:grid;opacity:.9;filter:drop-shadow(0 8px 10px rgba(0,0,0,.4))}
+.dragghost .pc{border-radius:4px;margin:1px}
 .ov{position:absolute;inset:0;display:grid;place-items:center;border-radius:14px;background:rgba(13,17,38,.72);font-family:var(--display);font-weight:800;font-size:3rem;text-align:center;z-index:5}
 .ov small{display:block;font-family:var(--body);font-size:1rem;color:var(--muted);margin-top:6px}
 .pop{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-family:var(--display);font-weight:800;font-size:2rem;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.4);pointer-events:none;z-index:6;animation:pop 1s ease-out forwards;white-space:nowrap}
@@ -114,7 +114,7 @@ function startDrag(e) {
   const cp = cellPx(), sh = E.SHAPES[p.s];
   const R = Math.max(...sh.map(x => x[0])) + 1, Cc = Math.max(...sh.map(x => x[1])) + 1;
   const ghost = document.createElement('div');
-  ghost.innerHTML = pieceHtml(p.s, p.c, 'ghost', (cp - 2) + 'px');
+  ghost.innerHTML = pieceHtml(p.s, p.c, 'dragghost', (cp - 2) + 'px');
   const gEl = ghost.firstChild; document.body.appendChild(gEl);
   drag = { slot, p, el: gEl, w: Cc * cp, h: R * cp, cp, touch: e.pointerType !== 'mouse', pos: null, src: e.currentTarget };
   e.currentTarget.style.opacity = '.25';
