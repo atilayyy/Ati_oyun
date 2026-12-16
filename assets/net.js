@@ -64,16 +64,45 @@ const Ati = (() => {
     function ctx() {
       return {
         me, isHost: mode === 'host', code, esc, copy, toast,
+        bots: mode === 'host' && !!opts.logic.bot, botMax: opts.logic.maxPlayers || 12,
         link: location.origin + location.pathname + '#' + code,
         act: a => mode === 'host' ? hostAct(me, a) : sendAct && sendAct(a)
       };
     }
     function draw(view) { opts.render(view, ctx()) }
 
+    /* ---------- bilgisayar oyuncular (sadece ev sahibinde) ----------
+       logic.bot(view, botId, mem) -> null | action | {a, wait, key}. Bot yalnız kendi görünümünü görür. */
+    const botTimers = {}, botMem = {};
+    function botTick() {
+      if (!opts.logic.bot || !state || !state.players) return;
+      const ids = new Set();
+      for (const p of state.players) {
+        if (!p.bot) continue; ids.add(p.id);
+        const mem = botMem[p.id] || (botMem[p.id] = {});
+        let r = null;
+        try { r = opts.logic.bot(opts.logic.view(state, p.id), p.id, mem) } catch (e) { console.error(e) }
+        if (r && !r.a) r = { a: r };
+        const t = botTimers[p.id];
+        if (!r) { if (t) { clearTimeout(t.h); delete botTimers[p.id] } continue }
+        const key = r.key || JSON.stringify(r.a);
+        if (t && t.key === key) continue;
+        if (t) clearTimeout(t.h);
+        const wait = r.wait != null ? r.wait : 600 + Math.random() * 700;
+        botTimers[p.id] = { key, h: setTimeout(() => { delete botTimers[p.id]; hostAct(p.id, r.a) }, wait) };
+      }
+      for (const id in botTimers) if (!ids.has(id)) { clearTimeout(botTimers[id].h); delete botTimers[id] }
+    }
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-bot]'); if (!b || mode !== 'host') return;
+      hostAct(me, b.dataset.bot === 'add' ? { __addbot: 1 } : { __rmbot: b.dataset.bot });
+    });
+
     /* ---------- ev sahibi ---------- */
     function broadcast() {
       draw(opts.logic.view(state, me));
       for (const [pid, c] of conns) if (c.open) c.send({ t: 'state', s: opts.logic.view(state, pid) });
+      botTick();
     }
     function hostAct(pid, a) {
       queue = queue.then(async () => {
@@ -150,6 +179,17 @@ const Ati = (() => {
       else s.watchers = (s.watchers || []).concat([{ id: pid, name: a.__join }]);
       return true;
     }
+    if (a && a.__addbot) {
+      if (pid !== s.hostId || s.phase !== 'lobby' || (max && s.players.length >= max)) return true;
+      let n = 1; while (s.players.some(p => p.id === 'cpu' + n)) n++;
+      s.players.push({ id: 'cpu' + n, name: n === 1 ? 'Bilgisayar' : 'Bilgisayar ' + n, online: true, score: 0, bot: true });
+      onJoinNew && onJoinNew('cpu' + n);
+      return true;
+    }
+    if (a && a.__rmbot) {
+      if (pid === s.hostId && s.phase === 'lobby') s.players = s.players.filter(p => !(p.bot && p.id === a.__rmbot));
+      return true;
+    }
     if (a && a.__leave) {
       const p = s.players.find(p => p.id === pid); if (p) p.online = false;
       return true;
@@ -158,7 +198,9 @@ const Ati = (() => {
   }
 
   function playersHtml(view, ctx) {
-    return view.players.map(p => `<span class="pill"><span class="dot ${p.online ? '' : 'off'}"></span>${ctx.esc(p.name)}${p.id === ctx.me ? ' (sen)' : ''}${p.id === view.hostId ? ' · ev sahibi' : ''}</span>`).join('');
+    const lob = view.phase === 'lobby' && ctx.bots;
+    return view.players.map(p => `<span class="pill"><span class="dot ${p.online ? '' : 'off'}"></span>${p.bot ? '🤖 ' : ''}${ctx.esc(p.name)}${p.id === ctx.me ? ' (sen)' : ''}${p.id === view.hostId ? ' · ev sahibi' : ''}${p.bot && lob ? ` <button class="btn ghost small" data-bot="${ctx.esc(p.id)}" aria-label="Bilgisayarı çıkar" style="padding:0 6px;min-height:0">×</button>` : ''}</span>`).join('')
+      + (lob && view.players.length < ctx.botMax ? ` <button class="btn ghost small" data-bot="add">+ Bilgisayar</button>` : '');
   }
   function shareHtml(ctx) {
     return `<div class="row"><span class="label">Oda kodu</span><span class="codebig">${ctx.esc(ctx.code)}</span>

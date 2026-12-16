@@ -46,6 +46,31 @@ const Hafiza = (() => {
     }
     return v;
   }
-  return { create, act, view, FACES };
+  /* Bilgisayar: gördüğü kartları hatırlar ama arada unutur */
+  function bot(v, id, mem) {
+    if (v.phase !== 'play' || !v.deck) return null;
+    if (mem.game !== v.game) { mem.game = v.game; mem.seen = {} }
+    v.deck.forEach((f, i) => { if (f !== null && v.matched[i] === null) mem.seen[i] = f });
+    for (const i in mem.seen) if (v.matched[i] !== null) delete mem.seen[i];
+    const idx = v.players.findIndex(p => p.id === id);
+    if (v.turn !== idx) return null;
+    const recall = () => Math.random() < .7;
+    const free = v.deck.map((_, i) => i).filter(i => v.matched[i] === null && !v.open.includes(i));
+    const unknown = free.filter(i => mem.seen[i] === undefined);
+    const rnd = l => l[Math.floor(Math.random() * l.length)];
+    let pick;
+    if (v.open.length === 1) {
+      const f = v.deck[v.open[0]];
+      const j = free.find(i => mem.seen[i] === f);
+      pick = j !== undefined && recall() ? j : (unknown.length ? rnd(unknown) : rnd(free));
+    } else {
+      const byFace = {};
+      for (const i of free) if (mem.seen[i] !== undefined) (byFace[mem.seen[i]] = byFace[mem.seen[i]] || []).push(i);
+      const pair = Object.values(byFace).find(l => l.length >= 2);
+      pick = pair && recall() ? pair[0] : (unknown.length ? rnd(unknown) : rnd(free));
+    }
+    return { a: { type: 'flip', i: pick }, key: 'flip' + v.open.length + ':' + (v.last ? JSON.stringify(v.last) : ''), wait: 900 };
+  }
+  return { create, act, view, bot, maxPlayers: 4, FACES };
 })();
 if (typeof module !== 'undefined') module.exports = Hafiza;

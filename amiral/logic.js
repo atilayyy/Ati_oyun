@@ -88,6 +88,43 @@ const Amiral = (() => {
     }
     return v;
   }
-  return { create, act, view, randomFleet, validFleet, FLEET, N };
+  /* Bilgisayar: avla ve hedefle (isabetin çevresini tarar, çizgiyi takip eder) */
+  function bot(v, id) {
+    const me = v.players.findIndex(p => p.id === id);
+    if (v.phase === 'setup') return v.boards[id].ready ? null : { a: { type: 'ready' }, wait: 1200 };
+    if (v.phase !== 'play' || v.turn !== me) return null;
+    const ob = v.boards[v.players[1 - me].id], recv = ob.recv;
+    const sunkSet = new Set(); for (const sh of ob.ships) for (const [r, c] of sh.cells) sunkSet.add(k(r, c));
+    const blocked = new Set(); for (const x of sunkSet) { const [r, c] = x.split(',').map(Number); for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) blocked.add(k(r + dr, c + dc)) }
+    const okCell = (r, c) => r >= 0 && r < N && c >= 0 && c < N && recv[k(r, c)] === undefined && !blocked.has(k(r, c));
+    const hits = Object.keys(recv).filter(x => recv[x] === 1 && !sunkSet.has(x)).map(x => x.split(',').map(Number));
+    const cand = [];
+    if (hits.length) {
+      // isabetler aynı çizgideyse uçlarını dene
+      if (hits.length >= 2 && hits.every(([r]) => r === hits[0][0])) { const r = hits[0][0], cs = hits.map(h => h[1]); cand.push([r, Math.min(...cs) - 1], [r, Math.max(...cs) + 1]) }
+      else if (hits.length >= 2 && hits.every(([, c]) => c === hits[0][1])) { const c = hits[0][1], rs = hits.map(h => h[0]); cand.push([Math.min(...rs) - 1, c], [Math.max(...rs) + 1, c]) }
+      for (const [r, c] of hits) cand.push([r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]);
+      const ok = cand.filter(([r, c]) => okCell(r, c));
+      if (ok.length) { const [r, c] = ok[0]; return { type: 'fire', r, c } }
+    }
+    // av: kalan en kısa gemiye göre dama deseni, en çok sığma ihtimali olan kare
+    const left = FLEET.map(f => f[1]).filter((_, i) => !ob.ships.some(sh => sh.name === FLEET[i][0]));
+    const minL = Math.min(...left);
+    let best = [], bs = -1;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      if (!okCell(r, c) || (r + c) % Math.min(minL, 2) !== 0) continue;
+      let sc = 0;
+      for (const L of left) for (const hz of [0, 1]) for (let o = 0; o < L; o++) {
+        let fit = true;
+        for (let i = 0; i < L; i++) { const rr = hz ? r : r - o + i, cc = hz ? c - o + i : c; if (!okCell(rr, cc)) { fit = false; break } }
+        if (fit) sc++;
+      }
+      if (sc > bs) { bs = sc; best = [[r, c]] } else if (sc === bs) best.push([r, c]);
+    }
+    if (!best.length || Math.random() < .25) for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (recv[k(r, c)] === undefined) best.push([r, c]);
+    const [r, c] = best[Math.floor(Math.random() * best.length)];
+    return { type: 'fire', r, c };
+  }
+  return { create, act, view, bot, maxPlayers: 2, randomFleet, validFleet, FLEET, N };
 })();
 if (typeof module !== 'undefined') module.exports = Amiral;

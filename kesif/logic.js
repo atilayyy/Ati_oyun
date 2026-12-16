@@ -87,6 +87,53 @@ const Kesif = (() => {
     if (v.deck) { v.deckCount = s.deck.length; delete v.deck }
     return v;
   }
-  return { create, act, view, canPlay, expScore, total, COLS, CN, col, val };
+  /* Bilgisayar: elindeki renklere göre basit değerlendirme */
+  function bot(v, id) {
+    if (v.phase !== 'play' || v.turn !== id) return null;
+    const H = v.hands[id], my = v.exp[id], opId = v.players.find(p => p.id !== id).id, op = v.exp[opId], left = v.deckCount;
+    if (v.step === 'draw') {
+      let best = null;
+      for (const c of COLS) {
+        const pile = v.disc[c]; if (!pile.length || c === v.lastDisc) continue;
+        const top = pile[pile.length - 1];
+        if (my[c].length && canPlay(my[c], top) && val(top) > 0) {
+          const mx = Math.max(1, ...my[c].map(val)), gap = val(top) - mx;
+          if (gap <= 3 && (!best || gap < best.gap)) best = { c, gap };
+        }
+      }
+      if (!best && left <= 3) {
+        const any = COLS.find(c => v.disc[c].length && c !== v.lastDisc);
+        if (any && v.players.find(p => p.id === id).score + total(my) > v.players.find(p => p.id === opId).score + total(op)) return { type: 'draw', from: any };
+      }
+      return { type: 'draw', from: best ? best.c : 'deck' };
+    }
+    let best = null;
+    const consider = (card, to, sc) => { sc += Math.random() * .5; if (!best || sc > best.sc) best = { card, to, sc } };
+    for (const card of H) {
+      const c = col(card), v0 = val(card), inC = H.filter(x => col(x) === c);
+      const lower = inC.filter(x => x !== card && val(x) < v0 && canPlay(my[c], x)).length;
+      if (canPlay(my[c], card)) {
+        let sc;
+        if (my[c].length) {
+          const mx = Math.max(1, ...my[c].map(val));
+          sc = v0 === 0 ? 4 : 12 - (v0 - mx) * 1.5;
+        } else {
+          const pot = inC.reduce((a, x) => a + val(x), 0) + Math.min(left, 20) * .4;
+          const need = v0 === 0 ? 30 : 22;
+          sc = pot >= need && (left > 12 || pot >= 28) ? (pot - 20) / 2 - (v0 ? v0 - 2 : 0) * .8 : -12;
+        }
+        sc -= lower * 5;
+        consider(card, 'exp', sc);
+      }
+      let d = 0;
+      if (my[c].length && canPlay(my[c], card)) d -= 3 + v0 / 2;
+      else if (!my[c].length) d -= inC.reduce((a, x) => a + val(x), 0) / 8 + (v0 === 0 ? 2 : 0);
+      else d += 3;
+      if (op[c].length && canPlay(op[c], card)) d -= 2 + (v0 || 4) / 1.5;
+      consider(card, 'disc', d - 1);
+    }
+    return { type: 'play', card: best.card, to: best.to };
+  }
+  return { create, act, view, bot, maxPlayers: 2, canPlay, expScore, total, COLS, CN, col, val };
 })();
 if (typeof module !== 'undefined') module.exports = Kesif;

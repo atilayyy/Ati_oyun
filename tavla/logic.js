@@ -141,6 +141,72 @@ const Tavla = (() => {
     if (v.phase === 'play' && v.rolled) v.legal = legal(s.g, s.cur);
     return v;
   }
-  return { create, act, view, legal, stepMoves, initBoard, allHome };
+  /* Bilgisayar: elindeki zarla yapılabilecek bütün hamle dizilerini dener, varılan pozisyonu puanlar. */
+  function evalPos(g, c) {
+    const b = g.board, sg = sign(c);
+    let myPip = g.bar[c] * 25, opPip = g.bar[1 - c] * 25, sc = 0;
+    const opPos = [];
+    for (let i = 0; i < 24; i++) {
+      const n = b[i] * sg;
+      if (n > 0) myPip += n * (c === 0 ? i + 1 : 24 - i);
+      else if (n < 0) { opPip += -n * (c === 0 ? 24 - i : i + 1); opPos.push(i) }
+    }
+    sc += (opPip - myPip) * 1.0 + g.off[c] * 6 + g.bar[1 - c] * 14;
+    const race = !opPos.some(i => c === 0 ? b.some((x, j) => x > 0 && j < i) : b.some((x, j) => x < 0 && j > i)) && !g.bar[0] && !g.bar[1];
+    if (race) return sc * 2;
+    for (let i = 0; i < 24; i++) {
+      const n = b[i] * sg, homeP = c === 0 ? i <= 5 : i >= 18;
+      if (n >= 2) sc += homeP ? 7 : 3;
+      if (n === 1) {
+        // rakibin bu açığı vurabilecek pulları (12 nokta içinde ve rakibin gidiş yönünde)
+        let threat = g.bar[1 - c] ? 2 : 0;
+        for (const j of opPos) { const dist = c === 0 ? i - j : j - i; if (dist > 0 && dist <= 12) threat += dist <= 6 ? 2 : 1 }
+        const depth = c === 0 ? i + 1 : 24 - i;
+        sc -= threat * (3 + depth / 4);
+      }
+    }
+    return sc;
+  }
+  function bestSeq(g, c) {
+    let best = null, bestUsed = -1;
+    const seen = new Set();
+    const rec = (st, seq) => {
+      let any = false;
+      for (const d of [...new Set(st.dice)]) for (const m of stepMoves(st, c, d)) {
+        any = true;
+        const nx = { board: st.board.slice(), bar: st.bar.slice(), off: st.off.slice(), dice: st.dice.slice() };
+        apply(nx, c, m);
+        const k = nx.board.join() + '|' + nx.bar + '|' + nx.off + '|' + nx.dice.join() + '|' + (seq.length ? '' : m.from + '>' + m.to + ':' + m.d);
+        if (seen.has(k)) continue; seen.add(k);
+        rec(nx, seq.concat([m]));
+      }
+      if (!any && seq.length) {
+        const val = evalPos(st, c);
+        if (seq.length > bestUsed || (seq.length === bestUsed && val > best.val)) { bestUsed = seq.length; best = { seq, val } }
+      }
+    };
+    rec({ board: g.board.slice(), bar: g.bar.slice(), off: g.off.slice(), dice: g.dice.slice() }, []);
+    return best;
+  }
+  function bot(v, id) {
+    if (v.phase === 'gameEnd') return { a: { type: 'next' }, wait: 3500 };
+    if (v.phase !== 'play' || v.seat[v.cur] !== id) return null;
+    if (!v.rolled) return { a: { type: 'roll' }, wait: 900 };
+    const L = v.legal || [];
+    if (!v.g.dice.length || !L.length) return { a: { type: 'done' }, wait: 900 };
+    // ilk hamlesi kurallara uyan diziler arasından en iyisi
+    const key = m => m.from + '>' + m.to + ':' + m.d, ok = new Set(L.map(key));
+    let pick = null;
+    for (const m of L) {
+      const nx = { board: v.g.board.slice(), bar: v.g.bar.slice(), off: v.g.off.slice(), dice: v.g.dice.slice() };
+      apply(nx, v.cur, m);
+      const rest = nx.dice.length ? bestSeq(nx, v.cur) : null;
+      const val = rest ? rest.val : evalPos(nx, v.cur), used = 1 + (rest ? rest.seq.length : 0);
+      if (!pick || used > pick.used || (used === pick.used && val > pick.val)) pick = { m, used, val };
+    }
+    const m = pick.m;
+    return { a: { type: 'move', from: m.from, to: m.to, d: m.d }, wait: 750 };
+  }
+  return { create, act, view, bot, maxPlayers: 2, legal, stepMoves, initBoard, allHome };
 })();
 if (typeof module !== 'undefined') module.exports = Tavla;

@@ -338,6 +338,86 @@ const Ati7 = (() => {
     return v;
   }
 
-  return { create, act, view, score, cardName, makeDeck, makeDeckV, isBust, GOAL, BONUS, _run: run };
+  /* ---- Bilgisayar ---- */
+  function unseen(v) {
+    const cnt = {}; for (const c of (v.mode === 'v' ? makeDeckV() : makeDeck())) cnt[c] = (cnt[c] || 0) + 1;
+    const seen = [...(v.discard || [])];
+    for (const id in v.hands) { const h = v.hands[id]; seen.push(...h.nums, ...h.mods); if (h.sc) seen.push('SC') }
+    for (const c of seen) if (cnt[c]) cnt[c]--;
+    return cnt;
+  }
+  function wantHit(v, id) {
+    const h = v.hands[id], V = v.mode === 'v', cnt = unseen(v);
+    if (V && h.nums.includes('n0')) return true;
+    let tot = 0, bad = 0, gain = 0, safe = 0;
+    for (const c in cnt) {
+      const n = cnt[c]; if (!n) continue; tot += n;
+      if (!(V ? isNum(c) : c[0] === 'n')) continue;
+      const bust = V ? (c !== 'U7' && isBust(h.nums.concat([c]))) : h.nums.includes(c);
+      if (bust || c === 'U7') bad += n; else { safe += n; gain += n * (V ? val(c) : +c.slice(1)) }
+    }
+    if (!tot) return false;
+    let p = bad / tot; if (h.sc) p *= .25;
+    const pts = score(h, v.mode), g = safe ? gain / safe * (h.mods.includes('x2') ? 2 : 1) : 0;
+    const me = P(v, id), top = Math.max(...v.players.filter(x => x.id !== id).map(x => x.score));
+    if (me.score + pts >= GOAL && me.score + pts > top) return false;
+    const greed = top >= GOAL - 40 && me.score < top ? 1.4 : 1;
+    return (1 - p) * (pts + g * greed) > pts * (1 + p * .3);
+  }
+  function bot(v, id) {
+    if (v.phase !== 'play' || !v.hands || !v.hands[id]) return null;
+    const pts = x => score(v.hands[x], v.mode), tot = x => P(v, x).score + pts(x);
+    const opp = l => l.filter(x => x !== id);
+    const maxBy = (l, f) => l.reduce((a, b) => f(b) > f(a) ? b : a), minBy = (l, f) => l.reduce((a, b) => f(b) < f(a) ? b : a);
+    const Pn = v.pending;
+    if (Pn) {
+      if (Pn.by !== id) return null;
+      const c = Pn.card, ts = Pn.targets || [], others = opp(ts);
+      if (Pn.kind === 'card' || Pn.kind === 'swap') {
+        const cards = x => { const h = v.hands[x]; return h.nums.concat(h.mods) };
+        const valOf = c2 => isNum(c2) ? (c2 === 'n0' ? -5 : c2 === 'U7' ? 2 : val(c2)) : c2 === 'd2' ? -8 : -(+c2.slice(1));
+        const mine = v.hands[id].nums;
+        const fits = c2 => !isNum(c2) || !isBust(mine.concat([c2]));
+        if (c === 'ST') {
+          let best = null;
+          for (const x of Pn.from) cards(x).forEach((c2, i) => { const sc = fits(c2) ? valOf(c2) : -20; if (!best || sc > best.sc) best = { sc, x, i } });
+          return { type: 'pick', picks: [{ id: best.x, i: best.i }] };
+        }
+        if (c === 'DC') {
+          if (Pn.from.includes(id)) { const i = cards(id).findIndex(c2 => valOf(c2) < 0); if (i >= 0) return { type: 'pick', picks: [{ id, i }] } }
+          const o = opp(Pn.from), x = o.length ? maxBy(o, tot) : Pn.from[0];
+          const cs = cards(x); let bi = 0; cs.forEach((c2, i) => { if (valOf(c2) > valOf(cs[bi])) bi = i });
+          return { type: 'pick', picks: [{ id: x, i: bi }] };
+        }
+        // SW
+        let best = null;
+        const myCards = Pn.from.includes(id) ? cards(id) : [];
+        myCards.forEach((mc, mi) => {
+          for (const x of opp(Pn.from)) cards(x).forEach((c2, i) => {
+            const rest = mine.filter((_, k) => !(isNum(mc) && k === mi));
+            const ok = !isNum(c2) || !isBust(rest.concat([c2]));
+            const sc = (ok ? valOf(c2) : -20) - valOf(mc);
+            if (!best || sc > best.sc) best = { sc, picks: [{ id, i: mi }, { id: x, i }] };
+          });
+        });
+        if (best && best.sc > 0) return { type: 'pick', picks: best.picks };
+        const o = opp(Pn.from); const a2 = o.length >= 2 ? o : Pn.from;
+        return { type: 'pick', picks: [{ id: a2[0], i: 0 }, { id: a2[1], i: 0 }] };
+      }
+      let t;
+      const risky = x => v.hands[x].nums.length;
+      if (v.mode === 'v') {
+        if (isModV(c)) t = others.length ? maxBy(others, tot) : ts[0];
+        else t = others.length ? maxBy(others, x => risky(x) * 10 + tot(x) / 10) : ts[0];
+      } else if (c === 'FR') {
+        t = ts.includes(id) && !wantHit(v, id) && pts(id) > 0 ? id : others.length ? maxBy(others, x => tot(x) - pts(x) * 2 + (v.hands[x].status === 'active' ? 0 : -999)) : ts[0];
+      } else if (c === 'F3') t = others.length ? maxBy(others, x => risky(x) * 10 + tot(x) / 10) : ts[0];
+      else t = minBy(ts, x => P(v, x).score);
+      return { type: 'target', id: t };
+    }
+    if (v.turn !== id) return null;
+    return { type: wantHit(v, id) ? 'hit' : 'stay' };
+  }
+  return { create, act, view, bot, score, cardName, makeDeck, makeDeckV, isBust, GOAL, BONUS, _run: run };
 })();
 if (typeof module !== 'undefined') module.exports = Ati7;
