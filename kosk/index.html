@@ -20,6 +20,8 @@
 button.card{cursor:pointer}
 button.card.on{background:#ffc83d;border-color:#2a1c12}
 .pick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.clue{margin:8px auto;max-width:420px;background:#f4ecd8;color:#2a1c12;border-radius:12px;border:3px solid #b07a3c;padding:10px 12px;text-align:center}
+.clue b{display:block;font-family:var(--display);font-size:1.1rem}
 .reveal{background:#ffc83d;color:#2a1c12;border-radius:12px;padding:10px 12px;font-weight:800;text-align:center}
 .nb{width:100%;border-collapse:collapse;font-size:.9rem}
 .nb td{padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.08)}
@@ -117,6 +119,7 @@ function notebook(v, ctx) {
   let st = {}; try { st = JSON.parse(localStorage.getItem(key) || '{}') } catch (e) {}
   const mine = new Set(v.hands[ctx.me] || []), shown = {};
   for (const x of (v.shown && v.shown[ctx.me]) || []) shown[x.card] = x.from;
+  for (const x of v.revealed || []) shown[x.card] = x.from;
   const row = id => {
     const auto = mine.has(id) ? 'elinde' : shown[id] ? pname(v, shown[id]) + ' gösterdi' : '';
     const m = auto ? '✗' : (st[id] || '');
@@ -137,7 +140,7 @@ function render(v, ctx) {
       ${inGame ? `<div><span class="label">Karakterini seç</span><div class="chars" style="margin-top:6px">${SUS.map(x => `<button data-char="${x.id}" class="${taken[x.id] === me ? 'mine' : ''}" ${taken[x.id] && taken[x.id] !== me ? 'disabled' : ''}><span class="tok" style="background:${x.c};width:18px;height:18px"></span><span>${esc(x.n)}<small>${taken[x.id] ? pname(v, taken[x.id]) : 'boş'}</small></span></button>`).join('')}</div><p class="muted" style="margin-top:6px">Seçmeyenlere ve bilgisayarlara boş kalan karakterler verilir. İlk sıra Leyla Hanım'ındır, sonra masanın etrafında sırayla.</p></div>` : '<p class="muted">Oda dolu, izliyorsun.</p>'}
       ${ctx.isHost ? `<button class="btn" id="start" ${v.players.length < 2 ? 'disabled' : ''}>Başlat</button>` : '<p class="muted">Ev sahibinin başlatması bekleniyor...</p>'}
       </section>
-      <section class="panel"><p class="muted"><b>Nasıl oynanır:</b> Köşkte cinayet işlendi. Zarfta katil, silah ve oda kartı var; kalan kartlar oyunculara dağıtılır. Sıran gelince zar atıp yürürsün, odaya girince o odada <b>tahmin</b> yaparsın ("Albay Rüstem, Hançer ile, Mutfakta"). Sırayla oyuncular ellerindeki kartlardan birini sana gizlice gösterip tahmini çürütür. Köşe odalar arasında gizli geçit (🕳️) var. Emin olunca <b>suçla</b>: doğruysa kazanırsın, yanlışsa oyundan çıkarsın ama kart göstermeye devam edersin. Dedektif defterini kullanmayı unutma!</p></section>`;
+      <section class="panel"><p class="muted"><b>Nasıl oynanır:</b> Köşkte cinayet işlendi. Zarfta katil, silah ve oda kartı var; kalan kartlar oyunculara dağıtılır. Sıran gelince zar atıp yürürsün, odaya girince o odada <b>tahmin</b> yaparsın ("Albay Rüstem, Hançer ile, Mutfakta"). Sırayla oyuncular ellerindeki kartlardan birini sana gizlice gösterip tahmini çürütür. Köşe odalar arasında gizli geçit (🕳️) var. Zarlardan biri <b>1</b> gelirse <b>ipucu kartı</b> çekilir ve herkes görür: kestirme yol, fazladan adım, birinin kartına gizlice bakma ya da birinin kartını herkese açma. Emin olunca <b>suçla</b>: doğruysa kazanırsın, yanlışsa oyundan çıkarsın ama kart göstermeye devam edersin. Dedektif defterini kullanmayı unutma!</p></section>`;
     Ati.wireShare(app, ctx);
     app.querySelectorAll('[data-char]').forEach(b => b.onclick = () => ctx.act({ type: 'char', sid: b.dataset.char }));
     const s = app.querySelector('#start'); if (s) s.onclick = () => ctx.act({ type: 'start' });
@@ -166,6 +169,8 @@ function render(v, ctx) {
     } else if (v.sub === 'start') {
       actions = `<div class="row">${mk('roll', '🎲 Zar at')}${here && PASS[here] ? mk('pass', `🕳️ Gizli geçit → ${esc(NAME(PASS[here]))}`, 'ghost') : ''}${here && v.summoned[mySid] ? mk('stay', `🔎 ${esc(DE(here))} tahmin et`, 'ghost') : ''}${mk('acc', '⚖️ Suçla', 'ghost')}</div>
         ${here && v.summoned[mySid] ? '<p class="muted">Bir tahminle buraya getirildin; çıkmadan burada tahmin yapabilirsin.</p>' : ''}`;
+    } else if (v.sub === 'clue') {
+      actions = `<p style="text-align:center">${v.clue.k === 'bak' ? 'Kimin kartına gizlice bakacaksın?' : 'Kimin kartı herkese açılsın?'}</p><div class="row" style="justify-content:center">${v.order.filter(o => o !== me && v.handCount[o] > 0).map(o => `<button class="btn ghost" data-clue="${o}">${who(o)}</button>`).join('')}</div>`;
     } else if (v.sub === 'move') {
       status = `🎲 ${v.dice[0]} + ${v.dice[1]} = ${v.dice[0] + v.dice[1]}`;
       actions = `<p class="muted" style="text-align:center">Parlayan karelerden birine ya da parlayan bir odaya dokun.</p>`;
@@ -183,10 +188,12 @@ function render(v, ctx) {
   if (v.phase === 'play' && v.sub === 'refute' && ctx.isHost) { const rp = v.players.find(p => p.id === v.sugg.refuter); if (rp && !rp.online && !rp.bot) actions += `<button class="btn ghost" id="skip">Bağlı değil, onun yerine göster</button>` }
   // son kart gösterimi
   let reveal = '';
+  if (v.phase === 'play' && v.clue && ['clue', 'move', 'suggest', 'end', 'refute'].includes(v.sub) && v.clue.by === curId) reveal += `<div class="clue">🔍 İpucu kartı (${pname(v, v.clue.by)})<b>${esc(v.clue.n)}</b>${esc(v.clue.t)}</div>`;
+  if (v.phase === 'play' && v.revealed && v.revealed.length) { const x = v.revealed[v.revealed.length - 1]; reveal += `<p class="muted" style="text-align:center;font-size:.85rem">📢 Son ifşa: ${pname(v, x.from)} → ${icon(x.card)} ${esc(NAME(x.card))}</p>` }
   if (v.lastShow && v.phase === 'play') {
     const L = v.lastShow;
-    if (L.to === me) reveal = `<div class="reveal">${pname(v, L.from)} sana gösterdi: ${icon(L.card)} ${esc(NAME(L.card))}</div>`;
-    else if (L.from === me) reveal = `<div class="reveal" style="background:var(--table);color:var(--ink)">${pname(v, L.to)} oyuncusuna ${esc(NAME(L.card))} kartını gösterdin.</div>`;
+    if (L.to === me) reveal += `<div class="reveal">${L.clue ? '🔑 ' + pname(v, L.from) + ' oyuncusunun kartı' : pname(v, L.from) + ' sana gösterdi'}: ${icon(L.card)} ${esc(NAME(L.card))}</div>`;
+    else if (L.from === me) reveal += `<div class="reveal" style="background:var(--table);color:var(--ink)">${L.clue ? `${pname(v, L.to)} anahtar deliğinden ${esc(NAME(L.card))} kartını gördü.` : `${pname(v, L.to)} oyuncusuna ${esc(NAME(L.card))} kartını gösterdin.`}</div>`;
   }
   const hist = v.hist.length ? v.hist[v.hist.length - 1] : null;
   const myCards = inGame ? `<div class="cards">${v.hands[me].map(c => cardHtml(c)).join('')}</div>` : '';
@@ -215,6 +222,7 @@ function render(v, ctx) {
   app.querySelectorAll('[data-sus]').forEach(b => b.onclick = () => { ui.sus = b.dataset.sus; render(v, ctx) });
   app.querySelectorAll('[data-wep]').forEach(b => b.onclick = () => { ui.wep = b.dataset.wep; render(v, ctx) });
   app.querySelectorAll('[data-room]').forEach(b => { if (b.tagName === 'BUTTON') b.onclick = () => { ui.room = b.dataset.room; render(v, ctx) } });
+  app.querySelectorAll('[data-clue]').forEach(b => b.onclick = () => ctx.act({ type: 'clue', id: b.dataset.clue }));
   app.querySelectorAll('[data-show]').forEach(b => b.onclick = () => ctx.act({ type: 'show', card: b.dataset.show }));
   const svg = app.querySelector('.boardwrap svg');
   svg.onclick = e => {

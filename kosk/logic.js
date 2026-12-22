@@ -56,6 +56,14 @@ const Kosk = (() => {
     [8, 6, 'Y'], [12, 8, 'Y'], [9, 17, 'A'], [13, 19, 'A'], [16, 16, 'U'], [13, 20, 'U'],
     [18, 5, 'O'], [17, 11, 'H'], [17, 12, 'H'], [21, 15, 'H'], [20, 18, 'S']
   ];
+  // İpucu kartları: zarlardan biri 1 gelirse çekilir, herkes görür
+  const CLUES = [
+    { k: 'oda', n: 'Kestirme Yol', t: 'Bu tur istersen zar yerine köşkteki herhangi bir odaya gidebilirsin.' },
+    { k: 'zar', n: 'Hızlı Adımlar', t: 'Zarına 6 adım eklenir.' },
+    { k: 'bak', n: 'Anahtar Deliği', t: 'Bir oyuncu seç; elinden rastgele bir kartı gizlice görürsün.' },
+    { k: 'ac', n: 'İfşa', t: 'Bir oyuncu seç; elinden rastgele bir kart herkese açılır.' }
+  ];
+  const CLUEDECK = ['oda', 'oda', 'oda', 'oda', 'zar', 'zar', 'zar', 'zar', 'bak', 'bak', 'bak', 'ac', 'ac', 'ac'];
   const PASS = { K: 'S', S: 'K', C: 'O', O: 'C' };
   const ALL = [...SUS.map(x => x.id), ...WEP.map(x => x.id), ...ROOMS.map(x => x.id)];
   const CAT = id => SUS.some(x => x.id === id) ? 'sus' : WEP.some(x => x.id === id) ? 'wep' : 'room';
@@ -91,6 +99,7 @@ const Kosk = (() => {
     const wr = shuffle(ROOMS.map(x => x.id)); s.wpos = {}; WEP.forEach((w, i) => s.wpos[w.id] = wr[i]);
     s.turn = 0; s.out = {}; s.summoned = {}; s.shown = {}; s.order.forEach(id => s.shown[id] = []);
     s.hist = []; s.sugg = null; s.lastShow = null; s.accRes = {}; s.winner = null; s.dice = null; s.reach = null;
+    s.clueDeck = shuffle(CLUEDECK); s.clue = null; s.revealed = [];
     s.phase = 'play'; s.gameNo = (s.gameNo || 0) + 1; s.log = [];
     log(s, `Cinayet işlendi! Zarfta bir şüpheli, bir silah ve bir oda var. ${nm(s, cur(s))} başlıyor.`);
     beginTurn(s);
@@ -206,9 +215,22 @@ const Kosk = (() => {
     if (s.sub === 'start') {
       if (a.type === 'roll') {
         const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6);
-        s.dice = [d1, d2]; s.reach = reachable(s, sid, d1 + d2);
+        s.dice = [d1, d2]; s.clue = null;
         log(s, `🎲 ${nm(s, pid)} zar attı: ${d1 + d2}`);
-        s.sub = (s.reach.cells.length || s.reach.rooms.length) ? 'move' : 'end';
+        let steps = d1 + d2, any = false;
+        if (d1 === 1 || d2 === 1) {
+          if (!s.clueDeck.length) s.clueDeck = shuffle(CLUEDECK);
+          const k = s.clueDeck.pop(), C = CLUES.find(x => x.k === k);
+          s.clue = { k, by: pid, n: C.n, t: C.t };
+          log(s, `🔍 ${nm(s, pid)} ipucu kartı çekti: ${C.n} — ${C.t}`);
+          if (k === 'zar') steps += 6;
+          if (k === 'oda') any = true;
+        }
+        s.reach = reachable(s, sid, steps);
+        if (any) s.reach.rooms = ROOMS.map(x => x.id).filter(x => x !== s.startRoom);
+        const canMove = s.reach.cells.length || s.reach.rooms.length;
+        if (s.clue && (s.clue.k === 'bak' || s.clue.k === 'ac')) { s.sub = 'clue'; s.afterClue = canMove ? 'move' : 'end'; return s }
+        s.sub = canMove ? 'move' : 'end';
         if (s.sub === 'end') log(s, `${nm(s, pid)} hareket edemiyor, yolu kapalı.`);
         return s;
       }
@@ -217,6 +239,13 @@ const Kosk = (() => {
         log(s, `🚪 ${nm(s, pid)} gizli geçitten ${E(PASS[here])} geçti.`); return s;
       }
       if (a.type === 'stay' && here && s.summoned[sid]) { s.sub = 'suggest'; return s }
+    }
+    if (s.sub === 'clue' && a.type === 'clue' && a.id !== pid && s.order.includes(a.id) && s.hands[a.id].length) {
+      const h = s.hands[a.id], card = h[Math.floor(Math.random() * h.length)];
+      if (s.clue.k === 'bak') { s.shown[pid].push({ card, from: a.id }); s.lastShow = { to: pid, from: a.id, card, clue: true }; log(s, `🔑 ${nm(s, pid)}, ${nm(s, a.id)} oyuncusunun bir kartını gizlice gördü.`) }
+      else { s.revealed.push({ card, from: a.id }); log(s, `📢 İfşa: ${nm(s, a.id)} oyuncusunun kartı herkese açıldı: ${NAME(card)}`) }
+      s.sub = s.afterClue; if (s.sub === 'end') log(s, `${nm(s, pid)} hareket edemiyor, yolu kapalı.`);
+      return s;
     }
     if (s.sub === 'move' && a.type === 'move') {
       if (a.room) { if (!s.reach.rooms.includes(a.room)) return s; placeInRoom(s, sid, a.room); s.sub = 'suggest'; log(s, `${nm(s, pid)} ${E(a.room)} girdi.`) }
@@ -249,6 +278,7 @@ const Kosk = (() => {
     for (const c of v.hands[me]) has[me].add(c);
     for (const c of ALL) if (!v.hands[me].includes(c)) not[me].add(c);
     for (const x of v.shown[me] || []) has[x.from].add(x.card);
+    for (const x of v.revealed || []) has[x.from].add(x.card);
     const clauses = [];
     for (const h of v.hist) {
       const cs = [h.sus, h.wep, h.room];
@@ -316,6 +346,10 @@ const Kosk = (() => {
       if (here && PASS[here] && roomWanted(PASS[here]) === 2) return { a: { type: 'passage' }, wait: 1200 };
       return { a: { type: 'roll' }, wait: 1100 };
     }
+    if (v.sub === 'clue') {
+      const others = v.order.filter(o => o !== id && v.handCount[o] > 0);
+      return { a: { type: 'clue', id: others.reduce((a, b) => v.handCount[b] > v.handCount[a] ? b : a) }, wait: 1500 };
+    }
     if (v.sub === 'move') {
       const rs = v.reach.rooms.filter(rm => roomWanted(rm) > 0).sort((a, b) => roomWanted(b) - roomWanted(a));
       if (rs.length) return { a: { type: 'move', room: rs[0] }, wait: 1300 };
@@ -326,6 +360,7 @@ const Kosk = (() => {
         let d = 1e9; for (const rm of targets) if (rm !== v.startRoom) { const x = roomDist(rm).get(k); if (x != null) d = Math.min(d, x - (roomWanted(rm) === 2 ? 3 : 0)) }
         if (!best || d < best.d) best = { d, k };
       }
+      if (!best) return { a: { type: 'move', room: v.reach.rooms[0] }, wait: 1300 };
       const [r, c] = best.k.split(',').map(Number);
       return { a: { type: 'move', r, c }, wait: 1300 };
     }
@@ -334,6 +369,6 @@ const Kosk = (() => {
     return null;
   }
 
-  return { create, act, view, bot, maxPlayers: 6, deduce, reachable, SUS, WEP, ROOMS, DE, E, MAP, DOORS, PASS, ALL, CAT, NAME, W, H };
+  return { create, act, view, bot, maxPlayers: 6, CLUES, deduce, reachable, SUS, WEP, ROOMS, DE, E, MAP, DOORS, PASS, ALL, CAT, NAME, W, H };
 })();
 if (typeof module !== 'undefined') module.exports = Kosk;
