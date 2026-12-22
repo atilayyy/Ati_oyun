@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Köşk Cinayeti</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Nunito:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+.boardwrap{max-width:620px;margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 0 0 3px #5a3d22,0 8px 0 rgba(0,0,0,.35);background:#2a1c12}
+.boardwrap svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
+.reach{fill:#ffc83d;opacity:.6;cursor:pointer;animation:pl 1.2s ease-in-out infinite alternate}
+@keyframes pl{from{opacity:.35}to{opacity:.75}}
+.roomhit{fill:#ffc83d;fill-opacity:.18;stroke:#ffc83d;stroke-width:3;cursor:pointer;animation:pl 1.2s ease-in-out infinite alternate}
+.status{font-family:var(--display);font-weight:800;font-size:1.15rem;text-align:center}
+.tok{display:inline-block;width:12px;height:12px;border-radius:50%;border:1.5px solid #000;vertical-align:-1px}
+.cards{display:flex;flex-wrap:wrap;gap:6px}
+.card{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:10px;background:#f4ecd8;color:#2a1c12;font-weight:800;font-size:.9rem;border:2px solid #c9b48a}
+.card.sus{border-color:#e5484d}.card.wep{border-color:#7b8794}.card.room{border-color:#b07a3c}
+button.card{cursor:pointer}
+button.card.on{background:#ffc83d;border-color:#2a1c12}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.reveal{background:#ffc83d;color:#2a1c12;border-radius:12px;padding:10px 12px;font-weight:800;text-align:center}
+.nb{width:100%;border-collapse:collapse;font-size:.9rem}
+.nb td{padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.08)}
+.nb th{text-align:left;padding:8px 6px 4px;color:var(--muted);font-size:.75rem;letter-spacing:.06em;text-transform:uppercase}
+.nb .note{color:var(--muted);font-size:.8rem}
+.nb button{width:34px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:var(--table);color:var(--ink);font-weight:800;cursor:pointer}
+.nb tr.x td:first-child{text-decoration:line-through;opacity:.55}
+.nb tr.ok td:first-child{color:var(--good)}
+.log{font-size:.85rem;color:var(--muted);max-height:220px;overflow:auto}
+.log div{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.chars button{display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;border:2px solid transparent;background:var(--table);color:var(--ink);font-weight:800;cursor:pointer;text-align:left}
+.chars button.mine{border-color:var(--accent)}
+.chars button:disabled{opacity:.45;cursor:default}
+.chars small{display:block;font-weight:600;color:var(--muted)}
+details summary{cursor:pointer;font-weight:800}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a class="home" href="../">ATI <b>OYUN</b></a><h1>Köşk Cinayeti</h1></div>
+  <main id="app"></main>
+</div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../assets/ek.js"></script>
+<script src="../assets/net.js"></script>
+<script src="logic.js"></script>
+<script>
+const app = document.getElementById('app'), esc = Ati.esc;
+const { SUS, WEP, ROOMS, DE, MAP, DOORS, PASS, NAME, CAT, W, H } = Kosk;
+const SC = 20;
+const ROOMCOL = { K: '#7a4b2a', B: '#6b3b4a', C: '#2f5d46', Y: '#7a5a2a', A: '#285a52', U: '#4a3b6b', O: '#6b3b32', H: '#5a4a3a', S: '#3b4a6b' };
+const susOf = id => SUS.find(x => x.id === id), wepOf = id => WEP.find(x => x.id === id);
+const icon = id => CAT(id) === 'sus' ? `<span class="tok" style="background:${susOf(id).c}"></span>` : CAT(id) === 'wep' ? wepOf(id).i : '🚪';
+const cardHtml = (id, extra = '') => `<span class="card ${CAT(id)}" ${extra}>${icon(id)} ${esc(NAME(id))}</span>`;
+const pname = (v, id) => esc((v.players.find(p => p.id === id) || {}).name || '?');
+
+// oda dikdörtgenleri
+const RECT = {};
+for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) { const ch = MAP[r][c]; if (ch === '.' || ch === '#') continue; const R = RECT[ch] || (RECT[ch] = { r0: r, c0: c, r1: r, c1: c }); R.r0 = Math.min(R.r0, r); R.c0 = Math.min(R.c0, c); R.r1 = Math.max(R.r1, r); R.c1 = Math.max(R.c1, c) }
+
+let ui = { sus: null, wep: null, room: null, accuse: false, game: 0 };
+function boardSvg(v, ctx, myTurn) {
+  let g = `<rect width="${W * SC}" height="${H * SC}" fill="#2a1c12"/>`;
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (MAP[r][c] === '.')
+    g += `<rect x="${c * SC + .5}" y="${r * SC + .5}" width="${SC - 1}" height="${SC - 1}" rx="2" fill="${(r + c) % 2 ? '#e9dbb4' : '#e2d2a6'}"/>`;
+  // başlangıç kareleri
+  for (const x of SUS) g += `<rect x="${x.start[1] * SC + 2}" y="${x.start[0] * SC + 2}" width="${SC - 4}" height="${SC - 4}" rx="3" fill="none" stroke="${x.c}" stroke-width="2.5"/>`;
+  // odalar
+  for (const [id, R] of Object.entries(RECT)) {
+    const x = R.c0 * SC, y = R.r0 * SC, w = (R.c1 - R.c0 + 1) * SC, h = (R.r1 - R.r0 + 1) * SC;
+    if (id === 'X') {
+      g += `<rect x="${x + 3}" y="${y + 3}" width="${w - 6}" height="${h - 6}" rx="8" fill="#1a110a" stroke="#b08d57" stroke-width="2"/>
+        <text x="${x + w / 2}" y="${y + h / 2 - 6}" text-anchor="middle" font-size="26">✉️</text><text x="${x + w / 2}" y="${y + h / 2 + 22}" text-anchor="middle" font-size="10" font-weight="800" fill="#d8c08f">ZARF</text>`;
+      continue;
+    }
+    g += `<rect x="${x + 2}" y="${y + 2}" width="${w - 4}" height="${h - 4}" rx="6" fill="${ROOMCOL[id]}" stroke="#1a110a" stroke-width="2"/>`;
+    const words = NAME(id).split(' ');
+    words.forEach((wd, i) => g += `<text x="${x + w / 2}" y="${y + 18 + i * 13}" text-anchor="middle" font-size="12" font-weight="800" fill="#f4ecd8" font-family="Nunito,sans-serif">${wd.toLocaleUpperCase('tr')}</text>`);
+    if (PASS[id]) {
+      const cx = id === 'K' || id === 'O' ? x + 12 : x + w - 12, cy = id === 'K' || id === 'C' ? y + h - 12 : y + h - 12;
+      g += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="11" title="Gizli geçit">🕳️</text>`;
+    }
+    // silahlar
+    const ws = WEP.filter(w0 => v.wpos && v.wpos[w0.id] === id);
+    ws.forEach((w0, i) => g += `<text x="${x + 12 + i * 17}" y="${y + 18 + words.length * 13 + 4}" font-size="13">${w0.i}</text>`);
+  }
+  // kapılar
+  for (const [r, c, rm] of DOORS) {
+    const R = RECT[rm]; let x1, y1, x2, y2;
+    if (r < R.r0) { x1 = c * SC + 3; x2 = c * SC + SC - 3; y1 = y2 = R.r0 * SC + 1 } else if (r > R.r1) { x1 = c * SC + 3; x2 = c * SC + SC - 3; y1 = y2 = (R.r1 + 1) * SC - 1 }
+    else if (c < R.c0) { y1 = r * SC + 3; y2 = r * SC + SC - 3; x1 = x2 = R.c0 * SC + 1 } else { y1 = r * SC + 3; y2 = r * SC + SC - 3; x1 = x2 = (R.c1 + 1) * SC - 1 }
+    g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffc83d" stroke-width="4" stroke-linecap="round"/>`;
+  }
+  // ulaşılabilir yerler
+  if (myTurn && v.sub === 'move' && v.reach) {
+    for (const k of v.reach.cells) { const [r, c] = k.split(',').map(Number); g += `<rect class="reach" data-r="${r}" data-c="${c}" x="${c * SC + 1}" y="${r * SC + 1}" width="${SC - 2}" height="${SC - 2}" rx="3"/>` }
+    for (const rm of v.reach.rooms) { const R = RECT[rm]; g += `<rect class="roomhit" data-room="${rm}" x="${R.c0 * SC + 3}" y="${R.r0 * SC + 3}" width="${(R.c1 - R.c0 + 1) * SC - 6}" height="${(R.r1 - R.r0 + 1) * SC - 6}" rx="6"/>` }
+  }
+  // piyonlar
+  const inRoom = {};
+  for (const x of SUS) {
+    const p = v.pos[x.id]; let cx, cy;
+    if (p.room) { const R = RECT[p.room], i = (inRoom[p.room] = (inRoom[p.room] || 0) + 1) - 1, w = (R.c1 - R.c0 + 1) * SC; cx = R.c0 * SC + 14 + (i % 4) * Math.min(18, (w - 28) / 3); cy = (R.r1 + 1) * SC - 14 - Math.floor(i / 4) * 18 }
+    else { cx = p.c * SC + SC / 2; cy = p.r * SC + SC / 2 }
+    const isMe = v.char[ctx.me] === x.id, isCur = v.char[v.order[v.turn]] === x.id;
+    g += `<circle cx="${cx}" cy="${cy}" r="7.5" fill="${x.c}" stroke="${isCur ? '#ffc83d' : '#000'}" stroke-width="${isCur ? 3 : 1.5}" pointer-events="none"/>`;
+    if (isMe) g += `<circle cx="${cx}" cy="${cy}" r="2.5" fill="#000" pointer-events="none"/>`;
+  }
+  return `<svg viewBox="0 0 ${W * SC} ${H * SC}" role="img" aria-label="Köşk planı">${g}</svg>`;
+}
+
+function notebook(v, ctx) {
+  const key = 'kosk-defter-' + ctx.code + '-' + v.gameNo;
+  let st = {}; try { st = JSON.parse(localStorage.getItem(key) || '{}') } catch (e) {}
+  const mine = new Set(v.hands[ctx.me] || []), shown = {};
+  for (const x of (v.shown && v.shown[ctx.me]) || []) shown[x.card] = x.from;
+  const row = id => {
+    const auto = mine.has(id) ? 'elinde' : shown[id] ? pname(v, shown[id]) + ' gösterdi' : '';
+    const m = auto ? '✗' : (st[id] || '');
+    return `<tr class="${m === '✗' ? 'x' : m === '✓' ? 'ok' : ''}"><td>${icon(id)} ${esc(NAME(id))}</td><td class="note">${auto}</td><td style="text-align:right">${auto ? '' : `<button data-nb="${id}" aria-label="${esc(NAME(id))} işareti">${m || '·'}</button>`}</td></tr>`;
+  };
+  return { key, html: `<table class="nb"><tr><th colspan="3">Şüpheliler</th></tr>${SUS.map(x => row(x.id)).join('')}<tr><th colspan="3">Silahlar</th></tr>${WEP.map(x => row(x.id)).join('')}<tr><th colspan="3">Odalar</th></tr>${ROOMS.map(x => row(x.id)).join('')}</table>` };
+}
+
+function picker(list, sel, attr) { return `<div class="pick">${list.map(x => `<button class="card ${CAT(x.id)} ${sel === x.id ? 'on' : ''}" data-${attr}="${x.id}">${icon(x.id)} ${esc(x.n)}</button>`).join('')}</div>` }
+
+function render(v, ctx) {
+  const me = ctx.me;
+  if (v.phase === 'lobby' || !v.order) {
+    const taken = {}; for (const [p, s] of Object.entries(v.char || {})) if (v.players.some(x => x.id === p)) taken[s] = p;
+    const inGame = v.players.some(p => p.id === me);
+    app.innerHTML = `<section class="panel">${Ati.shareHtml(ctx)}
+      <div><span class="label">Oyuncular (2-6 kişi)</span><div class="row" style="margin-top:6px">${Ati.playersHtml(v, ctx)}</div></div>
+      ${inGame ? `<div><span class="label">Karakterini seç</span><div class="chars" style="margin-top:6px">${SUS.map(x => `<button data-char="${x.id}" class="${taken[x.id] === me ? 'mine' : ''}" ${taken[x.id] && taken[x.id] !== me ? 'disabled' : ''}><span class="tok" style="background:${x.c};width:18px;height:18px"></span><span>${esc(x.n)}<small>${taken[x.id] ? pname(v, taken[x.id]) : 'boş'}</small></span></button>`).join('')}</div><p class="muted" style="margin-top:6px">Seçmeyenlere ve bilgisayarlara boş kalan karakterler verilir. İlk sıra Leyla Hanım'ındır, sonra masanın etrafında sırayla.</p></div>` : '<p class="muted">Oda dolu, izliyorsun.</p>'}
+      ${ctx.isHost ? `<button class="btn" id="start" ${v.players.length < 2 ? 'disabled' : ''}>Başlat</button>` : '<p class="muted">Ev sahibinin başlatması bekleniyor...</p>'}
+      </section>
+      <section class="panel"><p class="muted"><b>Nasıl oynanır:</b> Köşkte cinayet işlendi. Zarfta katil, silah ve oda kartı var; kalan kartlar oyunculara dağıtılır. Sıran gelince zar atıp yürürsün, odaya girince o odada <b>tahmin</b> yaparsın ("Albay Rüstem, Hançer ile, Mutfakta"). Sırayla oyuncular ellerindeki kartlardan birini sana gizlice gösterip tahmini çürütür. Köşe odalar arasında gizli geçit (🕳️) var. Emin olunca <b>suçla</b>: doğruysa kazanırsın, yanlışsa oyundan çıkarsın ama kart göstermeye devam edersin. Dedektif defterini kullanmayı unutma!</p></section>`;
+    Ati.wireShare(app, ctx);
+    app.querySelectorAll('[data-char]').forEach(b => b.onclick = () => ctx.act({ type: 'char', sid: b.dataset.char }));
+    const s = app.querySelector('#start'); if (s) s.onclick = () => ctx.act({ type: 'start' });
+    return;
+  }
+  if (ui.game !== v.gameNo) ui = { sus: null, wep: null, room: null, accuse: false, game: v.gameNo };
+  const curId = v.order[v.turn], myTurn = curId === me && v.phase === 'play' && !v.out[me];
+  const inGame = v.order.includes(me), mySid = v.char[me], here = mySid && v.pos[mySid].room;
+  const who = id => `<span class="tok" style="background:${susOf(v.char[id]).c}"></span> ${pname(v, id)}`;
+  let status = '', actions = '';
+  if (v.phase === 'over') {
+    status = v.winner ? `🏆 ${who(v.winner)} cinayeti çözdü!` : 'Kimse çözemedi!';
+    actions = `<p style="text-align:center;margin:8px 0">Zarftakiler:</p><div class="cards" style="justify-content:center">${cardHtml(v.env.sus)}${cardHtml(v.env.wep)}${cardHtml(v.env.room)}</div>
+      ${ctx.isHost ? '<button class="btn" id="again" style="margin-top:10px">Yeni oyun</button>' : ''}`;
+  } else if (v.sub === 'refute') {
+    const g = v.sugg;
+    status = `${who(g.by)}: ${esc(NAME(g.sus))}, ${esc(NAME(g.wep))}, ${esc(NAME(g.room))}`;
+    if (g.refuter === me) actions = `<p><b>Çürütmen lazım.</b> ${pname(v, g.by)} oyuncusuna hangi kartı gizlice göstereceksin?</p><div class="cards">${g.match.map(c => `<button class="card ${CAT(c)}" data-show="${c}">${icon(c)} ${esc(NAME(c))}</button>`).join('')}</div>`;
+    else actions = `<p class="muted" style="text-align:center">${who(g.refuter)} kart seçiyor...</p>`;
+  } else if (myTurn) {
+    const mk = (id, t, cls = '') => `<button class="btn ${cls}" id="${id}">${t}</button>`;
+    status = 'Sıra sende';
+    if (ui.accuse) {
+      actions = `<p><b>Suçlama</b>: yanlışsa oyundan çıkarsın!</p><span class="label">Katil</span>${picker(SUS, ui.sus, 'sus')}<span class="label">Silah</span>${picker(WEP, ui.wep, 'wep')}<span class="label">Oda</span>${picker(ROOMS, ui.room, 'room')}
+        <div class="row">${mk('doAcc', '⚖️ Suçla', ui.sus && ui.wep && ui.room ? '' : 'ghost')}${mk('noAcc', 'Vazgeç', 'ghost')}</div>`;
+    } else if (v.sub === 'start') {
+      actions = `<div class="row">${mk('roll', '🎲 Zar at')}${here && PASS[here] ? mk('pass', `🕳️ Gizli geçit → ${esc(NAME(PASS[here]))}`, 'ghost') : ''}${here && v.summoned[mySid] ? mk('stay', `🔎 ${esc(DE(here))} tahmin et`, 'ghost') : ''}${mk('acc', '⚖️ Suçla', 'ghost')}</div>
+        ${here && v.summoned[mySid] ? '<p class="muted">Bir tahminle buraya getirildin; çıkmadan burada tahmin yapabilirsin.</p>' : ''}`;
+    } else if (v.sub === 'move') {
+      status = `🎲 ${v.dice[0]} + ${v.dice[1]} = ${v.dice[0] + v.dice[1]}`;
+      actions = `<p class="muted" style="text-align:center">Parlayan karelerden birine ya da parlayan bir odaya dokun.</p>`;
+    } else if (v.sub === 'suggest') {
+      actions = `<p>Bulunduğun oda: <b>${esc(NAME(here))}</b>. Tahminin:</p><span class="label">Katil</span>${picker(SUS, ui.sus, 'sus')}<span class="label">Silah</span>${picker(WEP, ui.wep, 'wep')}
+        <div class="row">${mk('sug', '🔎 Tahmin et', ui.sus && ui.wep ? '' : 'ghost')}${mk('end', 'Tahmin etmeden bitir', 'ghost')}${mk('acc', '⚖️ Suçla', 'ghost')}</div>`;
+    } else if (v.sub === 'end') {
+      actions = `<div class="row">${mk('end', 'Turu bitir')}${mk('acc', '⚖️ Suçla', 'ghost')}</div>`;
+    }
+  } else {
+    status = `Sıra ${who(curId)}`;
+    const cp = v.players.find(p => p.id === curId);
+    if (ctx.isHost && cp && !cp.online && !cp.bot) actions = `<button class="btn ghost" id="skip">Bağlı değil, sırasını geç</button>`;
+  }
+  if (v.phase === 'play' && v.sub === 'refute' && ctx.isHost) { const rp = v.players.find(p => p.id === v.sugg.refuter); if (rp && !rp.online && !rp.bot) actions += `<button class="btn ghost" id="skip">Bağlı değil, onun yerine göster</button>` }
+  // son kart gösterimi
+  let reveal = '';
+  if (v.lastShow && v.phase === 'play') {
+    const L = v.lastShow;
+    if (L.to === me) reveal = `<div class="reveal">${pname(v, L.from)} sana gösterdi: ${icon(L.card)} ${esc(NAME(L.card))}</div>`;
+    else if (L.from === me) reveal = `<div class="reveal" style="background:var(--table);color:var(--ink)">${pname(v, L.to)} oyuncusuna ${esc(NAME(L.card))} kartını gösterdin.</div>`;
+  }
+  const hist = v.hist.length ? v.hist[v.hist.length - 1] : null;
+  const myCards = inGame ? `<div class="cards">${v.hands[me].map(c => cardHtml(c)).join('')}</div>` : '';
+  const out = inGame && v.out[me] ? `<p class="err">Yanlış suçladın, oyundan çıktın. Ama kart göstermeye devam ediyorsun.${v.accRes && v.accRes[me] ? ` Zarfta: ${esc(NAME(v.accRes[me].sus))}, ${esc(NAME(v.accRes[me].wep))}, ${esc(NAME(v.accRes[me].room))}` : ''}</p>` : '';
+  const nb = inGame ? notebook(v, ctx) : null;
+  const players = v.order.map(id => `<span class="pill" style="${id === curId ? 'outline:2px solid var(--accent)' : ''}"><span class="dot ${v.players.find(p => p.id === id).online ? '' : 'off'}"></span>${v.players.find(p => p.id === id).bot ? '🤖 ' : ''}${who(id)} · ${v.handCount[id]} kart${v.out[id] ? ' · ❌' : ''}</span>`).join('');
+  const lastSug = hist ? `<p class="muted" style="font-size:.85rem">Son tahmin: ${pname(v, hist.by)} → ${esc(NAME(hist.sus))}, ${esc(NAME(hist.wep))}, ${esc(NAME(hist.room))} · ${hist.ref ? pname(v, hist.ref) + ' kart gösterdi' : 'kimse gösteremedi'}${hist.passed.length ? ' · gösteremeyen: ' + hist.passed.map(p => pname(v, p)).join(', ') : ''}</p>` : '';
+  const open = document.querySelector('#nbd') && document.querySelector('#nbd').open;
+  app.innerHTML = `<div class="row">${players}</div>
+    <section class="panel"><div class="status">${status}</div>${reveal}${actions}${out}${lastSug}</section>
+    <div class="boardwrap">${boardSvg(v, ctx, myTurn)}</div>
+    ${inGame ? `<section class="panel"><span class="label">Elindeki kartlar</span>${myCards}</section>
+    <section class="panel"><details id="nbd" ${open === false ? '' : 'open'}><summary>📒 Dedektif defteri</summary><p class="muted" style="font-size:.8rem">Kutulara dokunarak ✗ (zarfta değil), ✓ (zarfta), ? işaretle. Kendi kartların ve sana gösterilenler otomatik çizilir. Defter sadece bu cihazda durur.</p>${nb.html}</details></section>` : ''}
+    <section class="panel"><span class="label">Olaylar</span><div class="log">${v.log.slice().reverse().slice(0, 40).map(l => `<div>${esc(l)}</div>`).join('')}</div></section>`;
+  const $ = s => app.querySelector(s), on = (s, f) => { const e = $(s); if (e) e.onclick = f };
+  on('#roll', () => ctx.act({ type: 'roll' }));
+  on('#pass', () => ctx.act({ type: 'passage' }));
+  on('#stay', () => ctx.act({ type: 'stay' }));
+  on('#end', () => ctx.act({ type: 'end' }));
+  on('#skip', () => ctx.act({ type: 'skip' }));
+  on('#again', () => ctx.act({ type: 'start' }));
+  on('#acc', () => { ui.accuse = true; ui.room = ui.room || here || null; render(v, ctx) });
+  on('#noAcc', () => { ui.accuse = false; render(v, ctx) });
+  on('#sug', () => { if (ui.sus && ui.wep) ctx.act({ type: 'suggest', sus: ui.sus, wep: ui.wep }) });
+  on('#doAcc', () => { if (ui.sus && ui.wep && ui.room && confirm(`${NAME(ui.sus)}, ${NAME(ui.wep)}, ${NAME(ui.room)} — emin misin?`)) { ui.accuse = false; ctx.act({ type: 'accuse', sus: ui.sus, wep: ui.wep, room: ui.room }) } });
+  app.querySelectorAll('[data-sus]').forEach(b => b.onclick = () => { ui.sus = b.dataset.sus; render(v, ctx) });
+  app.querySelectorAll('[data-wep]').forEach(b => b.onclick = () => { ui.wep = b.dataset.wep; render(v, ctx) });
+  app.querySelectorAll('[data-room]').forEach(b => { if (b.tagName === 'BUTTON') b.onclick = () => { ui.room = b.dataset.room; render(v, ctx) } });
+  app.querySelectorAll('[data-show]').forEach(b => b.onclick = () => ctx.act({ type: 'show', card: b.dataset.show }));
+  const svg = app.querySelector('.boardwrap svg');
+  svg.onclick = e => {
+    const t = e.target.closest('[data-r],[data-room]'); if (!t) return;
+    if (t.dataset.room) ctx.act({ type: 'move', room: t.dataset.room }); else ctx.act({ type: 'move', r: +t.dataset.r, c: +t.dataset.c });
+  };
+  if (nb) app.querySelectorAll('[data-nb]').forEach(b => b.onclick = () => {
+    let st = {}; try { st = JSON.parse(localStorage.getItem(nb.key) || '{}') } catch (e) {}
+    const order = ['', '✗', '✓', '?'], id = b.dataset.nb; st[id] = order[(order.indexOf(st[id] || '') + 1) % 4];
+    try { localStorage.setItem(nb.key, JSON.stringify(st)) } catch (e) {}
+    render(v, ctx);
+  });
+}
+Ati.start({ game: 'kosk', el: app, logic: Kosk, render });
+</script>
+</body>
+</html>

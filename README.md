@@ -4,6 +4,7 @@ Arkadaşlarla, herkesin kendi cihazından oynadığı küçük oyun platformu.
 
 **Bilgisayara karşı:** çoğu oyunda odayı açan, lobideki "+ Bilgisayar" düğmesiyle bilgisayar oyuncu ekleyebilir (tek başına ya da arkadaşlarla karışık). Bilgisayar oyuncular odayı açanın cihazında çalışır.
 
+- **Köşk Cinayeti**: 2-6 kişi (bilgisayar eklenebilir). Cluedo'nun klasik kurallarıyla: 6 şüpheli, 6 silah, 9 oda; zarla yürü, odada tahmin et, kartla çürüt, gizli geçitler, dedektif defteri.
 - **Passaparola**: 1-8 kişi. 28 harflik çember, her harfe bir soru (143 soruluk bank), pas edilenler geri gelir; herkese aynı sorular aynı anda, cevaplar sonda açıklanır.
 - **Yılan**: 1 kişi. Nokia 5110 tarzı yılan: LCD ekran, tuş takımı, bonus böcekler, 9 hız, 4 labirent, cihazda saklanan rekorlar.
 - **İsim Şehir Hayvan**: 2-10 kişi. Harf çıkar, herkes aynı anda yazar, STOP ile 5 saniye kalır; itiraz oylaması, 20/10/5 puanlama, 12 kategoriden seçim.
@@ -62,3 +63,4 @@ Cihazlar birbirine doğrudan bağlanır (WebRTC). Eşleşme için PeerJS'in ücr
 - Lost Cities, Reiner Knizia'nın tasarladığı bir oyundur; Boggle, Hasbro'nun markasıdır. Keşif Seferi ve Harf Avı kişisel kullanım için yapılmış, kurallarından esinlenen uyarlamalardır.
 - Catan, Klaus Teuber'in tasarladığı, CATAN GmbH'nin oyunudur. Yedi Tepe kişisel kullanım için yapılmış, kurallarından esinlenen bir hayran uyarlamasıdır.
 - 6 nimmt!, Wolfgang Kramer'in tasarladığı, Amigo Spiele'nin oyunudur. Kemer kişisel kullanım için yapılmış, kurallarından esinlenen bir hayran uyarlamasıdır.
+- Cluedo (Clue), Hasbro'nun markasıdır. Köşk Cinayeti kişisel kullanım için yapılmış, kurallarından esinlenen bir hayran uyarlamasıdır; karakterler ve tahta özgündür.
