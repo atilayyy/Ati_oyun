@@ -39,6 +39,9 @@ button.cell{cursor:crosshair} button.cell:hover{background:var(--sea2);outline:2
 .fleet button.on::before{content:none}
 .hint{font-size:.9rem;color:var(--muted)}
 .warn{color:var(--warn);font-weight:700;min-height:1.4em}
+.gfx{display:flex;gap:6px;flex-wrap:wrap}
+.gfx button{font:inherit;font-weight:800;font-size:.88rem;padding:8px 14px;border-radius:999px;border:1px solid var(--edge);background:var(--table);color:var(--ink);cursor:pointer}
+.gfx button.on{background:var(--accent);color:var(--accentink);border-color:var(--accent)}
 .log{font-size:.9rem;color:var(--muted);display:flex;flex-direction:column;gap:2px;max-height:140px;overflow:auto}
 .log div:first-child{color:var(--ink);font-weight:700}
 </style>
@@ -77,7 +80,8 @@ function gridHtml(b, { own, clickable, last }) {
   }
   return `<div class="grid">${h}</div>`;
 }
-const USE3D = Board3D.ok;
+let GFX = 'yuksek'; try { GFX = localStorage.getItem('amiral-gfx') || 'yuksek' } catch (e) {}
+let USE3D = Board3D.ok && GFX !== '2d';
 const FLEET = Amiral.FLEET, K = (r, c) => r + ',' + c;
 let V = null, C = null, lay = null;
 let draft = null, sel = -1, vert = false, msg = '';
@@ -131,11 +135,17 @@ function ensureLayout() {
       <div class="panel sea" id="enemyP"><span class="label" id="enemyL"></span><div class="b3d ${USE3D ? '' : 'flat'}" id="enemyB"></div></div>
       <div class="panel sea" id="ownP"><span class="label" id="ownL"></span><div class="b3d ${USE3D ? '' : 'flat'}" id="ownB"></div></div>
     </section>
-    <section class="panel" id="logP"><span class="label">Atışlar</span><div class="log" id="log"></div></section>`;
+    <section class="panel" id="logP"><span class="label">Atışlar</span><div class="log" id="log"></div></section>
+    <section class="panel"><span class="label">Grafik</span><div class="gfx">${Board3D.ok ? [['yuksek', 'Gerçekçi'], ['orta', 'Hafif 3D'], ['2d', '2D']].map(([k, t]) => `<button data-gfx="${k}" class="${GFX === k ? 'on' : ''}">${t}</button>`).join('') : '<span class="muted">Bu cihaz 3D desteklemiyor, 2D gösteriliyor.</span>'}</div>
+    <p class="hint" style="margin-top:6px">Gerçekçi: su yansımaları, ışık huzmeleri, keskin gölgeler. Telefon ısınır ya da takılırsa Hafif 3D'yi seç.</p></section>`;
   lay = { $: id => document.getElementById(id) }; window.__amiral = lay;
+  app.querySelectorAll('[data-gfx]').forEach(b => b.onclick = () => {
+    GFX = b.dataset.gfx; try { localStorage.setItem('amiral-gfx', GFX) } catch (e) {}
+    USE3D = Board3D.ok && GFX !== '2d'; teardown(); render(V, C);
+  });
   if (USE3D) {
-    lay.enemy = Board3D.create(lay.$('enemyB'), { onCell: fireCell, onBoom: boom });
-    lay.own = Board3D.create(lay.$('ownB'), { onCell: setupCell, onBoom: boom });
+    lay.enemy = Board3D.create(lay.$('enemyB'), { onCell: fireCell, onBoom: boom, quality: GFX });
+    lay.own = Board3D.create(lay.$('ownB'), { onCell: setupCell, onBoom: boom, quality: GFX });
   }
 }
 function fireCell(r, c) {
