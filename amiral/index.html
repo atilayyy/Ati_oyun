@@ -23,6 +23,8 @@ button.cell{cursor:crosshair} button.cell:hover{background:var(--sea2);outline:2
 .cell.p-bow::before{inset:0 -1px 0 0;clip-path:polygon(4% 50%,45% 18%,100% 18%,100% 82%,45% 82%);background-image:linear-gradient(#d3d9ef,#8f9ac0 55%,#6d78a0)}
 .cell.p-stern::before{inset:0 0 0 -1px;clip-path:polygon(0 18%,80% 18%,94% 32%,94% 68%,80% 82%,0 82%);background-image:radial-gradient(circle at 40% 50%,#ffffff55 0 10%,transparent 11%),linear-gradient(#d3d9ef,#8f9ac0 55%,#6d78a0)}
 .cell.sunk.p-bow::before,.cell.sunk.p-stern::before{background-image:linear-gradient(#a14a58,#6b2a35 60%,#4a1a23)}
+.cell.p-solo::before{clip-path:ellipse(44% 24% at 50% 50%);background-image:radial-gradient(circle at 52% 50%,#d1202e 0 13%,#4a2a18 14% 16%,transparent 17%),linear-gradient(#d9a46c,#8a5a32)}
+.cell.sunk.p-solo::before{background-image:radial-gradient(circle at 52% 50%,#ff6a1a 0 18%,transparent 19%),linear-gradient(#6b4a32,#3a2414)}
 .cell.o-v::before{transform:rotate(90deg)}
 .cell.hit::after{content:"";width:55%;height:55%;border-radius:50%;background:var(--hit);box-shadow:0 0 8px var(--hit);position:relative;z-index:1}
 .cell.miss::after{content:"";width:22%;height:22%;border-radius:50%;background:var(--miss)}
@@ -38,6 +40,11 @@ button.cell{cursor:crosshair} button.cell:hover{background:var(--sea2);outline:2
 .fleet button.on{background:var(--accent);color:var(--accentink);border-color:var(--accent)}
 .fleet button.on::before{content:none}
 .hint{font-size:.9rem;color:var(--muted)}
+.fleetcfg{display:grid;gap:6px;margin:8px 0}
+.fc{display:flex;align-items:center;gap:8px;background:var(--table);border-radius:12px;padding:6px 8px 6px 12px}
+.fc span{flex:1;font-weight:800}.fc small{color:var(--muted);font-weight:600;margin-left:4px}
+.fc b{min-width:2ch;text-align:center;font-size:1.1rem}
+.fc button{width:38px;height:38px;border-radius:10px;border:1px solid var(--edge);background:var(--table2,#0003);color:var(--ink);font:inherit;font-size:1.3rem;font-weight:800;cursor:pointer}
 .warn{color:var(--warn);font-weight:700;min-height:1.4em}
 .gfx{display:flex;gap:6px;flex-wrap:wrap}
 .gfx button{font:inherit;font-weight:800;font-size:.88rem;padding:8px 14px;border-radius:999px;border:1px solid var(--edge);background:var(--table);color:var(--ink);cursor:pointer}
@@ -65,7 +72,7 @@ function gridHtml(b, { own, clickable, last }) {
     const s = sh.cells.every(([r, c]) => b.recv[r + ',' + c] === 1);
     const vert = sh.cells.length > 1 && sh.cells[0][1] === sh.cells[1][1];
     sh.cells.forEach(([r, c], i) => {
-      const part = i === 0 ? 'p-bow' : i === sh.cells.length - 1 ? 'p-stern' : 'p-mid';
+      const part = sh.cells.length === 1 ? 'p-solo' : i === 0 ? 'p-bow' : i === sh.cells.length - 1 ? 'p-stern' : 'p-mid';
       shipAt[r + ',' + c] = (s ? 'sunk ' : 'ship ') + part + (vert ? ' o-v' : '');
     });
   });
@@ -82,7 +89,7 @@ function gridHtml(b, { own, clickable, last }) {
 }
 let GFX = 'yuksek'; try { GFX = localStorage.getItem('amiral-gfx') || 'yuksek' } catch (e) {}
 let USE3D = Board3D.ok && GFX !== '2d';
-const FLEET = Amiral.FLEET, K = (r, c) => r + ',' + c;
+const FL = () => (V && V.fleet) || Amiral.FLEET, K = (r, c) => r + ',' + c;
 let V = null, C = null, lay = null;
 let draft = null, sel = -1, vert = false, msg = '';
 
@@ -116,8 +123,8 @@ function setupCell(r, c) {
   const mb = V.boards[C.me]; if (V.phase !== 'setup' || mb.ready) return;
   const owner = draft.findIndex(d => d && d.cells.some(([a, b]) => a === r && b === c));
   if (sel >= 0) {
-    const cells = cellsFor(FLEET[sel][1], r, c, vert);
-    if (canPlace(sel, cells)) { draft[sel] = { name: FLEET[sel][0], cells }; sel = nextFree(); msg = '' }
+    const cells = cellsFor(FL()[sel][1], r, c, vert);
+    if (canPlace(sel, cells)) { draft[sel] = { name: FL()[sel][0], cells }; sel = nextFree(); msg = '' }
     else if (owner >= 0) { vert = isVert(draft[owner]); draft[owner] = null; sel = owner; msg = '' }
     else msg = 'Buraya sığmıyor ya da başka bir gemiye değiyor.';
   } else if (owner >= 0) { vert = isVert(draft[owner]); draft[owner] = null; sel = owner; msg = '' }
@@ -168,7 +175,19 @@ function render(v, ctx) {
     app.innerHTML = `<section class="panel">${Ati.shareHtml(ctx)}
       <div><span class="label">Oyuncular (2 kişilik)</span><div class="row" style="margin-top:6px">${Ati.playersHtml(v, ctx)}</div></div>
       ${idx < 0 ? '<p class="muted">Oda dolu, izliyorsun.</p>' : ctx.isHost ? `<button class="btn" id="start" ${v.players.length < 2 ? 'disabled' : ''}>Başlat</button>` : '<p class="muted">Ev sahibinin başlatması bekleniyor...</p>'}
-      </section><section class="panel"><p class="muted">Herkesin 5 gemisi var: ${FLEET.map(f => f[0] + ' (' + f[1] + ')').join(', ')}. Gemilerini istersen kendin dizersin, istersen rastgele. Gemiler birbirine değemez, çapraz da dahil. Sırayla rakibin denizine atış yaparsınız. <b>Vurursan tekrar atarsın.</b> Rakibin bütün gemilerini ilk batıran kazanır.</p></section>`;
+      </section>
+      <section class="panel"><span class="label">Filo (iki tarafta da aynı)</span>
+        <div class="fleetcfg">${Amiral.TYPES.map(([n, l], i) => `<div class="fc"><span>${n === 'Sandal' ? '🚣 ' : ''}${esc(n)} <small>${l} kare</small></span>${ctx.isHost ? `<button data-dec="${i}" aria-label="${esc(n)} azalt">−</button>` : ''}<b>${(v.counts || Amiral.DEFAULT)[i]}</b>${ctx.isHost ? `<button data-inc="${i}" aria-label="${esc(n)} artır">+</button>` : ''}</div>`).join('')}</div>
+        <p class="hint">Toplam ${FL().length} gemi, ${FL().reduce((a, f) => a + f[1], 0)} kare.${ctx.isHost ? ' İstediğin kadar ekle; tek bir sandalla bile oynayabilirsiniz.' : ' Filoyu ev sahibi seçiyor.'}</p>
+        <p class="warn">${esc(v.countErr || '')}</p>
+        ${ctx.isHost ? '<div class="row"><button class="btn ghost small" id="cdef">Klasik filo</button><button class="btn ghost small" id="cone">Tek sandal</button></div>' : ''}
+      </section>
+      <section class="panel"><p class="muted">Gemilerini istersen kendin dizersin, istersen rastgele. Gemiler birbirine değemez, çapraz da dahil. Sırayla rakibin denizine atış yaparsınız. <b>Vurursan tekrar atarsın.</b> Rakibin bütün gemilerini ilk batıran kazanır.</p></section>`;
+    const cnt = () => (v.counts || Amiral.DEFAULT).slice();
+    app.querySelectorAll('[data-inc]').forEach(b => b.onclick = () => { const c = cnt(); c[+b.dataset.inc]++; ctx.act({ type: 'counts', counts: c }) });
+    app.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => { const c = cnt(), i = +b.dataset.dec; if (c[i] > 0) { c[i]--; ctx.act({ type: 'counts', counts: c }) } });
+    const cd = app.querySelector('#cdef'); if (cd) cd.onclick = () => ctx.act({ type: 'counts', counts: Amiral.DEFAULT });
+    const co = app.querySelector('#cone'); if (co) co.onclick = () => ctx.act({ type: 'counts', counts: [0, 0, 0, 0, 0, 1] });
     Ati.wireShare(app, ctx);
     const s = app.querySelector('#start'); if (s) s.onclick = () => ctx.act({ type: 'start' });
     return;
@@ -191,19 +210,19 @@ function update() {
     } else {
       const all = draft.every(Boolean);
       $('status').textContent = 'Gemilerini diz';
-      $('ctrl').innerHTML = `<p class="hint">${sel >= 0 ? `<b>${esc(FLEET[sel][0])}</b> seçili: tahtada başlayacağı kareye dokun. Yönünü Döndür ile değiştir${USE3D ? ' (klavyede R)' : ''}.` : 'Gemiler rastgele dizildi. Bir gemiyi taşımak için üstüne dokun, ya da aşağıdan seç.'} Gemiler birbirine değemez, çapraz da dahil.</p>
-        <div class="fleet">${FLEET.map((f, i) => `<button data-sh="${i}" class="${sel === i ? 'on' : draft[i] ? 'done' : ''}">${esc(f[0])} (${f[1]})</button>`).join('')}</div>
+      $('ctrl').innerHTML = `<p class="hint">${sel >= 0 ? `<b>${esc(FL()[sel][0])}</b> seçili: tahtada başlayacağı kareye dokun. Yönünü Döndür ile değiştir${USE3D ? ' (klavyede R)' : ''}.` : 'Gemiler rastgele dizildi. Bir gemiyi taşımak için üstüne dokun, ya da aşağıdan seç.'} Gemiler birbirine değemez, çapraz da dahil.</p>
+        <div class="fleet">${FL().map((f, i) => `<button data-sh="${i}" class="${sel === i ? 'on' : draft[i] ? 'done' : ''}">${esc(f[0])} (${f[1]})</button>`).join('')}</div>
         <p class="warn">${esc(msg)}</p>
         <div class="row"><button class="btn ghost small" id="rot" ${sel < 0 ? 'disabled' : ''}>Döndür: ${vert ? 'dikey' : 'yatay'}</button>
           <button class="btn ghost small" id="rnd">Rastgele diz</button><button class="btn ghost small" id="clr">Temizle</button>
           <button class="btn" id="ready" ${all ? '' : 'disabled'}>Hazırım</button></div>`;
       $('ctrl').querySelectorAll('[data-sh]').forEach(b => b.onclick = () => { const i = +b.dataset.sh; if (draft[i]) { vert = isVert(draft[i]); draft[i] = null } sel = i; msg = ''; update() });
       $('rot').onclick = () => { vert = !vert; update() };
-      $('rnd').onclick = () => { draft = Amiral.randomFleet(); sel = -1; msg = ''; update() };
-      $('clr').onclick = () => { draft = FLEET.map(() => null); sel = 0; vert = false; msg = ''; update() };
+      $('rnd').onclick = () => { draft = Amiral.randomFleet(FL()); sel = -1; msg = ''; update() };
+      $('clr').onclick = () => { draft = FL().map(() => null); sel = 0; vert = false; msg = ''; update() };
       $('ready').onclick = () => { if (draft.every(Boolean)) ctx.act({ type: 'ready', ships: draft.map(d => ({ cells: d.cells })) }) };
       const ships = draft.filter(Boolean).map(d => ({ name: d.name, cells: d.cells }));
-      if (USE3D) lay.own.update({ ships, recv: {}, ghost: sel >= 0 ? { len: FLEET[sel][1], vertical: vert, valid: (r, c) => canPlace(sel, cellsFor(FLEET[sel][1], r, c, vert)) } : null });
+      if (USE3D) lay.own.update({ ships, recv: {}, ghost: sel >= 0 ? { len: FL()[sel][1], vertical: vert, valid: (r, c) => canPlace(sel, cellsFor(FL()[sel][1], r, c, vert)) } : null });
       else flat($('ownB'), { ships, recv: {} }, { own: true, clickable: true }, setupCell);
     }
     return;

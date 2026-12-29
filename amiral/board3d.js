@@ -141,6 +141,7 @@ const Board3D = (() => {
   function buildShip(name, len) {
     const g = new THREE.Group();
     const M = mats(), hullM = M.hull, redM = M.red, deckM = M.deck, supM = M.sup, darkM = M.dark, teakM = M.teak;
+    if (name === 'Sandal') return buildBoat();
     if (name === 'Denizaltı') {
       const bodyM = M.sub;
       const body = cyl(0.23, 0.23, len - 0.7, bodyM, 0, 0.12, 0, 20); body.rotation.z = Math.PI / 2; g.add(body);
@@ -181,6 +182,54 @@ const Board3D = (() => {
       g.add(cyl(0.06, 0.07, 0.2, darkM, 0.4, 0.45, 0)); turret(g, supM, darkM, -0.5, 0.33, -1);
     }
     g.userData.base = -0.12;
+    g.traverse(m => { if (m.isMesh) m.castShadow = true });
+    return g;
+  }
+
+  /* Sandal: ahşap kayık, küreklerin başında kırmızı kazaklı genç bir kadın (pruva -x, kadın +x'e bakıp kürek çekiyor) */
+  const skinM = () => std('#f0c4a0', { roughness: 0.6, metalness: 0 });
+  function woman(rowing) {
+    const g = new THREE.Group(), sw = std('#d1202e', { roughness: 0.95, metalness: 0 }), jeans = std('#2c3d62', { roughness: 0.85, metalness: 0 }),
+      skin = skinM(), hair = std('#4a2a18', { roughness: 0.7, metalness: 0 });
+    const torso = cyl(0.048, 0.06, 0.14, sw, 0, 0.3, 0, 14); g.add(torso);
+    g.add(cyl(0.03, 0.034, 0.035, sw, 0, 0.385, 0, 12));                          // balıkçı yaka
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.044, 16, 12), skin); head.position.set(0.004, 0.44, 0); g.add(head);
+    const hr = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), hair); hr.position.set(-0.006, 0.447, 0); hr.rotation.z = 0.35; g.add(hr);
+    g.add(box(0.026, 0.12, 0.074, hair, -0.04, 0.38, 0));                          // omuza dökülen saç
+    for (const z of [-1, 1]) {
+      const arm = cyl(0.017, 0.017, 0.14, sw, 0.05, 0.31, z * 0.058, 8); arm.rotation.z = rowing ? -1.05 : -0.3; arm.rotation.x = z * 0.25; g.add(arm);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 6), skin); hand.position.set(rowing ? 0.115 : 0.07, rowing ? 0.27 : 0.24, z * 0.075); g.add(hand);
+      if (rowing) {
+        g.add(box(0.12, 0.034, 0.038, jeans, 0.07, 0.235, z * 0.03));              // uyluk
+        g.add(box(0.036, 0.1, 0.036, jeans, 0.13, 0.185, z * 0.03));               // baldır
+        g.add(box(0.05, 0.02, 0.034, std('#f2f3fb', { roughness: 0.6 }), 0.142, 0.13, z * 0.03)); // beyaz ayakkabı
+      }
+    }
+    return g;
+  }
+  function buildBoat() {
+    const g = new THREE.Group(), wood = pbr('#c9925a', 'teak', { metalness: 0 }), inner = pbr('#7a5232', 'teak', { metalness: 0 }), darkW = std('#5a3a22', { roughness: 0.8, metalness: 0 });
+    const hull = new THREE.Mesh(hullGeo(1.0, 0.17, 0.14), wood); g.add(hull);
+    const floor = new THREE.Mesh(hullGeo(0.9, 0.13, 0.02), inner); floor.position.y = 0.155; g.add(floor);
+    g.add(box(0.06, 0.03, 0.3, darkW, 0.02, 0.2, 0));                              // oturak
+    g.add(box(0.05, 0.03, 0.22, darkW, 0.3, 0.19, 0));                             // kıç oturağı
+    for (const z of [-1, 1]) {                                                     // kürekler
+      const oar = new THREE.Group(); oar.position.set(0.1, 0.23, z * 0.16);
+      const shaft = cyl(0.011, 0.011, 0.62, darkW, 0, 0, 0, 6); shaft.rotation.x = Math.PI / 2; oar.add(shaft);
+      const blade = box(0.07, 0.008, 0.14, wood, 0, 0, z * 0.33); oar.add(blade);
+      oar.rotation.y = z * -0.35; oar.rotation.x = z * 0.28; g.add(oar);
+    }
+    const w = woman(true); w.position.x = -0.02; w.scale.setScalar(1.25); w.position.y = -0.07; g.add(w);
+    g.userData.crew = w; g.userData.base = -0.06;
+    g.traverse(m => { if (m.isMesh) m.castShadow = true });
+    return g;
+  }
+  /* sandal batınca kadın can simidine tutunup suyun üstünde kalır */
+  function survivor() {
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.042, 10, 24), std('#ff6a1a', { roughness: 0.6, metalness: 0 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+    for (let i = 0; i < 4; i++) { const st = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.044, 6, 4, 0.35), std('#f2f3fb', { roughness: 0.6 })); st.rotation.x = Math.PI / 2; st.rotation.z = i * Math.PI / 2; st.position.y = 0.04; g.add(st) }
+    const w = woman(false); w.scale.setScalar(1.25); w.position.y = -0.33; g.add(w);
     g.traverse(m => { if (m.isMesh) m.castShadow = true });
     return g;
   }
@@ -340,7 +389,9 @@ const Board3D = (() => {
         const o = buildShip(s.name, s.cells.length); placeShip(o, s.cells);
         o.userData.phase = Math.random() * 6;
         if (s.sunk) {
+          if (o.userData.crew) { o.remove(o.userData.crew); o.userData.crew = null }
           o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.multiplyScalar(0.42) } });
+          if (s.name === 'Sandal') { const sv = survivor(); sv.position.set(0.36, 0, 0.2); o.add(sv); o.userData.surv = sv }
           o.userData.base = (o.userData.base || 0) - 0.26; o.position.y = o.userData.base; o.userData.sunk = true; o.userData.tilt = 0.2;
           if (!first) {
             // batmadan önceki hali (kendi tahtanda görünen gemi) patlamaya kadar kalsın
@@ -510,7 +561,11 @@ const Board3D = (() => {
         wU.uTime.value = t;
         beamList.forEach((m, i) => { m.material.uniforms.uTime.value = t; m.material.uniforms.uStr.value = 0.028 + 0.02 * Math.sin(t * 0.35 + i * 1.7) });
         for (const b of buoys) { b.g.position.y = Math.sin(t * 1.3 + b.ph) * 0.06; b.g.rotation.z = Math.sin(t * 0.9 + b.ph) * 0.08; b.lamp.visible = (t + b.ph) % 2 < 0.5 }
-        for (const o of shipLayer.children) { const p = o.userData.phase; o.position.y = o.userData.base + Math.sin(t * 1.6 + p) * 0.025; o.rotation.x = (o.userData.tilt || 0) + Math.sin(t * 1.2 + p) * 0.025 }
+        for (const o of shipLayer.children) {
+          const p = o.userData.phase; o.position.y = o.userData.base + Math.sin(t * 1.6 + p) * 0.025; o.rotation.x = (o.userData.tilt || 0) + Math.sin(t * 1.2 + p) * 0.025;
+          const sv = o.userData.surv; if (sv) { sv.position.y = -o.position.y + Math.sin(t * 1.9 + p) * 0.02; sv.rotation.x = -o.rotation.x }
+          const cr = o.userData.crew; if (cr && !o.userData.sunk) cr.rotation.z = Math.sin(t * 1.8 + p) * 0.12;   // kürek çekerken öne arkaya
+        }
         if (shake > 0.003) { cam.position.set(camBase.x + (Math.random() - 0.5) * shake, camBase.y, camBase.z + (Math.random() - 0.5) * shake); shake *= 0.9 } else if (shake) { shake = 0; cam.position.copy(camBase) }
         if (ghost) ghost.position.y = -0.1 + Math.sin(t * 3) * 0.03;
         for (const f of fires) { const k = 1 + Math.sin(t * 13 + f.ph) * 0.25; f.f1.scale.set(1, k, 1); f.f2.scale.set(1, 2 - k, 1); f.glow.material.opacity = 0.4 + (k - 1) * 0.8 }

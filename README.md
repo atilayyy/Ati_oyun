@@ -37,7 +37,7 @@ Arkadaşlarla, herkesin kendi cihazından oynadığı küçük oyun platformu.
 - **Kim Önce Basar**: 2-4 kişi refleks oyunu; tepki süresi her cihazda ölçülür, normal ve kandırmaca modu.
 - **Hafıza Kartları**: 2-4 kişi, kedi ve köpek kartlarıyla eş bulma.
 - **Dört Bağla**: 2 kişi. 4 taşı yan yana getiren kazanır.
-- **Amiral Battı**: 2 kişi, 3D. Gemilerini kendin diz ya da rastgele bırak. Rakibin filosunu ilk batıran kazanır, vurursan tekrar atarsın.
+- **Amiral Battı**: 2 kişi, 3D. Gemilerini kendin diz ya da rastgele bırak. Rakibin filosunu ilk batıran kazanır, vurursan tekrar atarsın. Filo ayarlanabilir: her türden istediğin kadar gemi ve 1 karelik sandal (iki tarafta aynı).
 
 ## Nasıl çalışıyor?
 

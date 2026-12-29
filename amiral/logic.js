@@ -1,13 +1,18 @@
-/* Amiral Battı — 10x10. Gemiler rastgele ya da elle dizilir (birbirine değmez). Vurursan tekrar atarsın. */
+/* Amiral Battı — 10x10. Gemiler rastgele ya da elle dizilir (birbirine değmez). Vurursan tekrar atarsın.
+   Filo ev sahibince seçilir (her türden 0-10 adet, Sandal dahil); iki tarafın filosu aynıdır. */
 const Amiral = (() => {
   const N = 10;
-  const FLEET = [['Uçak gemisi', 5], ['Savaş gemisi', 4], ['Kruvazör', 3], ['Denizaltı', 3], ['Muhrip', 2]];
+  const TYPES = [['Uçak gemisi', 5], ['Savaş gemisi', 4], ['Kruvazör', 3], ['Denizaltı', 3], ['Muhrip', 2], ['Sandal', 1]];
+  const DEFAULT = [1, 1, 1, 1, 1, 0], MAXEACH = 10;
+  const FLEET = expand(DEFAULT);
+  function expand(counts) { const f = []; TYPES.forEach(([n, l], i) => { for (let j = 0; j < (counts[i] | 0); j++) f.push([n, l]) }); return f }
   const clone = s => JSON.parse(JSON.stringify(s));
   const k = (r, c) => r + ',' + c;
-  function randomFleet() {
-    for (let attempt = 0; attempt < 500; attempt++) {
+  function randomFleet(fleet, tries) {
+    fleet = fleet || FLEET;
+    for (let attempt = 0; attempt < (tries || 500); attempt++) {
       const block = new Set(), ships = []; let ok = true;
-      for (const [name, len] of FLEET) {
+      for (const [name, len] of fleet) {
         let placed = false;
         for (let t = 0; t < 200 && !placed; t++) {
           const hz = Math.random() < .5, r = Math.floor(Math.random() * (hz ? N : N - len + 1)), c = Math.floor(Math.random() * (hz ? N - len + 1 : N));
@@ -20,44 +25,52 @@ const Amiral = (() => {
       }
       if (ok) return ships;
     }
-    throw new Error('yerleşim');
+    return null;
   }
+  const fits = fleet => fleet.length > 0 && !!randomFleet(fleet, 300);
   /* Elle dizilen filoyu doğrula: doğru boylar, düz ve bitişik, tahta içinde, gemiler birbirine değmez (çapraz dahil). */
-  function validFleet(ships) {
-    if (!Array.isArray(ships) || ships.length !== FLEET.length) return null;
+  function validFleet(ships, fleet) {
+    fleet = fleet || FLEET;
+    if (!Array.isArray(ships) || ships.length !== fleet.length) return null;
     const out = [], occ = new Map();
-    for (let i = 0; i < FLEET.length; i++) {
+    for (let i = 0; i < fleet.length; i++) {
       const cells = ships[i] && ships[i].cells;
-      if (!Array.isArray(cells) || cells.length !== FLEET[i][1]) return null;
+      if (!Array.isArray(cells) || cells.length !== fleet[i][1]) return null;
       const cs = cells.map(x => [x[0] | 0, x[1] | 0]);
       if (cs.some(([r, c]) => r < 0 || r >= N || c < 0 || c >= N)) return null;
-      const hz = cs.every(([r]) => r === cs[0][0]), vt = cs.every(([, c]) => c === cs[0][1]);
+      const hz = cs.every(([r]) => r === cs[0][0]), vt = cs.length > 1 && cs.every(([, c]) => c === cs[0][1]);
       if (!hz && !vt) return null;
       cs.sort((a, b) => hz ? a[1] - b[1] : a[0] - b[0]);
       for (let j = 1; j < cs.length; j++) if ((hz ? cs[j][1] - cs[j - 1][1] : cs[j][0] - cs[j - 1][0]) !== 1) return null;
       for (const [r, c] of cs) for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const o = occ.get(k(r + dr, c + dc)); if (o !== undefined && o !== i) return null }
       cs.forEach(([r, c]) => occ.set(k(r, c), i));
-      out.push({ name: FLEET[i][0], cells: cs });
+      out.push({ name: fleet[i][0], cells: cs });
     }
     return out;
   }
   const sunk = (ship, recv) => ship.cells.every(([r, c]) => recv[k(r, c)] === 1);
-  function create(hostId, hostName) { return { phase: 'lobby', hostId, players: [{ id: hostId, name: hostName, online: true, score: 0 }], games: 0 } }
+  function create(hostId, hostName) { return { phase: 'lobby', hostId, players: [{ id: hostId, name: hostName, online: true, score: 0 }], games: 0, counts: DEFAULT.slice(), fleet: FLEET } }
   function setup(s) {
     s.phase = 'setup'; s.boards = {}; s.winner = null; s.log = [];
-    for (const p of s.players) s.boards[p.id] = { ships: randomFleet(), recv: {}, ready: false };
+    s.fleet = expand(s.counts || DEFAULT);
+    for (const p of s.players) s.boards[p.id] = { ships: randomFleet(s.fleet), recv: {}, ready: false };
   }
   function act(s0, pid, a) {
     const s = clone(s0);
     if (typeof Ati !== 'undefined' && Ati.handleMeta(s, pid, a, null, 2)) return s;
     if (!a || typeof a !== 'object') return s;
     const idx = s.players.findIndex(p => p.id === pid); if (idx < 0) return s;
+    if (a.type === 'counts' && pid === s.hostId && (s.phase === 'lobby' || s.phase === 'over') && Array.isArray(a.counts) && a.counts.length === TYPES.length) {
+      const c = a.counts.map(x => Math.max(0, Math.min(MAXEACH, x | 0))), f = expand(c);
+      if (fits(f)) { s.counts = c; s.fleet = f; s.countErr = null } else s.countErr = f.length ? 'Bu kadar gemi tahtaya sığmıyor.' : 'En az bir gemi seçmelisin.';
+      return s;
+    }
     if (a.type === 'start' && s.players.length === 2 && (s.phase === 'over' || (s.phase === 'lobby' && pid === s.hostId))) { setup(s); return s }
     if (s.phase === 'setup') {
       const b = s.boards[pid];
-      if (a.type === 'shuffle' && !b.ready) b.ships = randomFleet();
+      if (a.type === 'shuffle' && !b.ready) b.ships = randomFleet(s.fleet);
       if (a.type === 'ready' && !b.ready) {
-        if (a.ships) { const f = validFleet(a.ships); if (!f) return s; b.ships = f }
+        if (a.ships) { const f = validFleet(a.ships, s.fleet); if (!f) return s; b.ships = f }
         b.ready = true;
       }
       if (s.players.every(p => s.boards[p.id].ready)) { s.phase = 'play'; s.turn = s.games % 2 }
@@ -108,7 +121,9 @@ const Amiral = (() => {
       if (ok.length) { const [r, c] = ok[0]; return { type: 'fire', r, c } }
     }
     // av: kalan en kısa gemiye göre dama deseni, en çok sığma ihtimali olan kare
-    const left = FLEET.map(f => f[1]).filter((_, i) => !ob.ships.some(sh => sh.name === FLEET[i][0]));
+    const left = (v.fleet || FLEET).map(f => f[1]);
+    for (const sh of ob.ships) { const j = left.indexOf(sh.cells.length); if (j >= 0) left.splice(j, 1) }
+    if (!left.length) left.push(1);
     const minL = Math.min(...left);
     let best = [], bs = -1;
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
@@ -125,6 +140,6 @@ const Amiral = (() => {
     const [r, c] = best[Math.floor(Math.random() * best.length)];
     return { type: 'fire', r, c };
   }
-  return { create, act, view, bot, maxPlayers: 2, randomFleet, validFleet, FLEET, N };
+  return { create, act, view, bot, maxPlayers: 2, randomFleet, validFleet, expand, FLEET, TYPES, DEFAULT, MAXEACH, N };
 })();
 if (typeof module !== 'undefined') module.exports = Amiral;
