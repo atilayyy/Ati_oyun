@@ -19,6 +19,9 @@
 .bar i{display:block;height:100%;background:var(--accent);width:100%}
 .bar i.low{background:var(--bad)}
 .mapbox{border-radius:14px;overflow:auto;background:#0d2c4f;border:1px solid var(--edge);-webkit-overflow-scrolling:touch}
+.globe{position:relative;width:100%;height:clamp(300px,92vw,560px);border-radius:12px;overflow:hidden;background:#05101f}
+.globe .cesium-widget-credits{max-width:70%}
+.globe .gload{position:absolute;inset:0;display:grid;place-items:center;color:#c9d3ff;font-weight:800}
 .mapbox svg{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation}
 .mapbox.zoom svg{width:220%}
 .mapbox svg .land{fill:#2f3a66;stroke:#4a568f;stroke-width:.6}
@@ -52,9 +55,40 @@ td.n,th.n{text-align:right}
 <script src="../assets/net.js"></script>
 <script src="veri.js"></script>
 <script src="logic.js"></script>
+<script src="globe.js"></script>
 <script>
 const app = document.getElementById('app'), esc = Ati.esc;
 let mode = 'tr', count = 10, V, C, qKey = '', deadline = 0, timerFor = '', raf = 0, pick = null, zoom = false;
+// 3D dünya (Google Earth tarzı uydu görünümü)
+let VIEW3D = HaritaGlobe.ok; try { if (localStorage.getItem('harita-3d') === '0') VIEW3D = false } catch (e) {}
+let G = null, Gp = null, gHome = '', gFit = '';
+const gEl = document.createElement('div'); gEl.className = 'globe'; gEl.innerHTML = '<div class="gload">Dünya yükleniyor...</div>';
+const cssCol = i => getComputedStyle(document.documentElement).getPropertyValue('--c' + (i % 8)).trim() || '#ffc83d';
+function ensureGlobe() {
+  if (G || Gp) return;
+  Gp = HaritaGlobe.create(gEl, {
+    canPick: () => V && V.phase === 'q' && V.players.some(p => p.id === C.me) && !(C.me in V.ans),
+    onPick: p => { pick = p; render(V, C) }
+  }).then(g => { G = g; const l = gEl.querySelector('.gload'); l && l.remove(); gHome = ''; gFit = ''; render(V, C) })
+    .catch(() => { Gp = null; VIEW3D = false; C && C.toast && C.toast('3D dünya yüklenemedi, düz haritaya geçildi.'); render(V, C) });
+}
+function globeUpdate(v, city, key) {
+  if (!G) return;
+  const P = v.players, me = C.me, mine = P.find(p => p.id === me);
+  G.borders(v.mode);
+  if (gHome !== key) { gHome = key; G.home(v.mode, true) }
+  const pins = [], segs = [];
+  if (v.phase === 'q') {
+    const a = (me in v.ans && v.ans[me] !== 'x') ? v.ans[me] : pick;
+    if (a && mine) pins.push({ lat: a.lat, lon: a.lon, color: cssCol(P.indexOf(mine)), label: me in v.ans ? 'Sen' : '' });
+  } else {
+    const t = { lat: city[1], lon: city[2] }, pts = [t];
+    P.forEach((p, i) => { const a = v.ans[p.id]; if (!a || a === 'x') return; pins.push({ lat: a.lat, lon: a.lon, color: cssCol(i), label: p.name }); segs.push({ a, b: t, color: cssCol(i) }); pts.push(a) });
+    pins.push({ lat: t.lat, lon: t.lon, color: '#ffc83d', label: city[0], big: true });
+    if (gFit !== key) { gFit = key; G.fit(pts) }
+  }
+  G.marks(pins, segs);
+}
 const col = i => `var(--c${i % 8})`;
 const M = () => HARITA[V.mode];
 const proj = (lat, lon) => { const m = M(); return [(lon - m.box[0]) * m.k * m.cosf, (m.box[3] - lat) * m.k] };
@@ -92,7 +126,7 @@ function render(v, ctx) {
         <div class="row"><span class="label">Harita</span><span class="seg"><button data-m="tr" class="${mode === 'tr' ? 'on' : ''}">Türkiye (81 il)</button><button data-m="world" class="${mode === 'world' ? 'on' : ''}">Dünya (79 şehir)</button></span></div>
         <div class="row"><span class="label">Tur sayısı</span><span class="seg">${[8, 12, 16].map(n => `<button data-n="${n}" class="${count === n ? 'on' : ''}">${n}</button>`).join('')}</span></div>
         <button class="btn" id="start" ${P.length < 2 ? 'disabled' : ''}>Başlat</button>` : '<p class="muted">Ev sahibinin başlatması bekleniyor...</p>'}
-      </section><section class="panel"><h2>Nasıl oynanır?</h2><p class="muted">Bir şehir adı gelir, haritada yerini işaretlersin. Türkiye modunda il merkezleri, dünya modunda başkentler ve büyük şehirler. Harita yazısız, sadece sınırlar var. Gerçek yere en yakın işaretleyen turu alır. Turlar eşitse toplam kilometresi az olan önde.</p></section>`;
+      </section><section class="panel"><h2>Nasıl oynanır?</h2><p class="muted">Bir şehir adı gelir, haritada yerini işaretlersin. Türkiye modunda il merkezleri, dünya modunda başkentler ve büyük şehirler. Harita yazısız: düz haritada sadece sınırlar, 3D dünyada Google Earth gibi uydu görüntüsü ve sınır çizgileri var. Gerçek yere en yakın işaretleyen turu alır. Turlar eşitse toplam kilometresi az olan önde.</p></section>`;
     Ati.wireShare(app, ctx);
     app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; render(V, C) });
     app.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { count = +b.dataset.n; render(V, C) });
@@ -134,18 +168,20 @@ function render(v, ctx) {
     <section class="panel"><div class="topline"><span class="pill">${v.mode === 'tr' ? 'Türkiye' : 'Dünya'} · Tur ${v.cur + 1}/${v.qs.length}</span>${v.phase === 'q' ? '<span class="sec" id="tsec"></span>' : ''}</div>
       ${v.phase === 'q' ? '<div class="bar"><i id="tbar"></i></div>' : ''}
       <div class="q">${v.mode === 'tr' ? '' : ''}<b>${esc(city[0])}</b> nerede?</div>
-      <div class="mapbox ${zoom ? 'zoom' : ''}">${mapSvg(v, overlay)}</div>
-      <div class="acts"><button class="btn ghost small" id="zm">${zoom ? 'Küçült' : 'Haritayı büyüt'}</button></div>
+      ${VIEW3D ? '<div id="gslot"></div>' : `<div class="mapbox ${zoom ? 'zoom' : ''}">${mapSvg(v, overlay)}</div>`}
+      <div class="acts">${VIEW3D ? '' : `<button class="btn ghost small" id="zm">${zoom ? 'Küçült' : 'Haritayı büyüt'}</button>`}${HaritaGlobe.ok ? `<button class="btn ghost small" id="v3">${VIEW3D ? '🗺️ Düz harita' : '🌍 3D dünya'}</button>` : ''}${VIEW3D ? '<span class="muted" style="font-size:.85rem">Sürükle, iki parmakla yakınlaştır, dokunarak işaretle.</span>' : ''}</div>
       ${below}</section>`;
-  const mb = app.querySelector('.mapbox'); mb.scrollLeft = sc[0]; mb.scrollTop = sc[1];
+  const v3 = app.querySelector('#v3'); if (v3) v3.onclick = () => { VIEW3D = !VIEW3D; try { localStorage.setItem('harita-3d', VIEW3D ? '1' : '0') } catch (e) {} gHome = ''; gFit = ''; render(V, C) };
+  if (VIEW3D) { app.querySelector('#gslot').replaceWith(gEl); ensureGlobe(); globeUpdate(v, city, key) }
+  const mb = app.querySelector('.mapbox'); if (mb) { mb.scrollLeft = sc[0]; mb.scrollTop = sc[1] }
   const svg = document.getElementById('map');
-  if (v.phase === 'q' && mine && !done) svg.addEventListener('click', e => {
+  if (svg && v.phase === 'q' && mine && !done) svg.addEventListener('click', e => {
     const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
     const p = pt.matrixTransform(svg.getScreenCTM().inverse());
     pick = unproj(p.x, p.y); render(V, C);
   });
   const lk = app.querySelector('#lock'); if (lk) lk.onclick = () => { if (pick) ctx.act({ type: 'answer', lat: pick.lat, lon: pick.lon }) };
-  app.querySelector('#zm').onclick = () => { zoom = !zoom; render(V, C) };
+  const zm = app.querySelector('#zm'); if (zm) zm.onclick = () => { zoom = !zoom; render(V, C) };
   const n = app.querySelector('#next'); if (n) n.onclick = () => ctx.act({ type: 'next' });
   if (v.phase === 'q' && !raf) raf = requestAnimationFrame(tick);
 }
